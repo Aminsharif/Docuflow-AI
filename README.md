@@ -11,8 +11,9 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 ```
 
 > **Status:** Phase 0 (discovery) is complete. Phase 1 (foundation) is in progress.
-> **There is no invoice-processing functionality in this repository yet** and nothing has
-> been deployed. No accuracy, customer, savings or production claims are made.
+> The API skeleton (`apps/api`) runs with health/readiness/version endpoints and tests.
+> **There is no invoice-processing functionality yet**, the web app and worker do not exist,
+> and nothing has been deployed. No accuracy, customer, savings or production claims are made.
 
 The product and architecture baseline is [`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md). Discovery
 findings and the phased build plan are in [`docs/REPOSITORY_AUDIT.md`](docs/REPOSITORY_AUDIT.md)
@@ -53,13 +54,42 @@ n8n/            Workflow exports and integration documentation
 docs/           Plan, audit, ADRs, architecture, security, testing, deployment
 ```
 
-Only `docs/` exists today. The rest is created incrementally per the implementation plan.
+Only `docs/` and `apps/api/` exist today. The rest is created incrementally per the
+implementation plan.
 
 ## Local development
 
-> Commands below become available as Phase 1 tasks land. Until then, only the documentation
-> is usable. Do not assume a command works because it appears here; the README will be
-> updated as each target is implemented and verified.
+### API (available now)
+
+```bash
+cd apps/api
+uv sync                      # creates .venv from uv.lock (Python 3.13.18)
+uv run uvicorn app.main:app --reload --port 8000 --no-access-log
+```
+
+Then:
+
+| URL | Purpose |
+|---|---|
+| `http://localhost:8000/api/v1/health` | Liveness (no dependencies) |
+| `http://localhost:8000/api/v1/ready` | Readiness (requires `DATABASE_URL`) |
+| `http://localhost:8000/api/v1/version` | Application metadata |
+| `http://localhost:8000/api/docs` | OpenAPI UI (disabled in production) |
+
+`/ready` returns `503` until `DATABASE_URL` is configured and reachable. Copy
+`.env.example` to `.env` at the repository root and fill in local values.
+
+```bash
+cd apps/api
+uv run pytest          # backend tests
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy app
+```
+
+> Commands for the web app, worker and database migrations become available as Phase 1
+> tasks land. Do not assume a command works because it appears below; the README is updated
+> as each target is implemented and verified.
 
 Planned quick start (Phase 1.7):
 

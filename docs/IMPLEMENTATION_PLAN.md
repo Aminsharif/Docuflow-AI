@@ -361,5 +361,6 @@ task 1.3 needs a PostgreSQL role able to create `docuflow_dev` and `docuflow_tes
 |---|---|---|---|
 | 2026-12-09 | Phase 0 — audit, plan, ADRs | Complete | Baseline commit `d68a7b2`; approvals in `docs/DECISIONS.md` |
 | 2026-12-09 | 1.1 Repository hygiene and docs scaffold | Complete | `.gitattributes`, `.editorconfig`, extended `.gitignore`, `.env.example`, `README.md`, `Makefile` |
-| — | 1.2 Python environment and API skeleton | Next | Requires `uv` installation |
+| 2026-12-09 | 1.2 Python environment and API skeleton | Complete | uv 0.13.13, Python 3.13.18 managed environment; FastAPI factory, settings, JSON logging, request IDs, error envelope, health/ready/version; 13 tests, ruff and mypy clean |
+| — | 1.3 Database layer and Alembic | Next | Dedicated `docuflow_app` role and `docuflow_test` database; SQLAlchemy/Alembic; initial schema |
 

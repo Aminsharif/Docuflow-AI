@@ -29,7 +29,7 @@ dev: ## Start the local stack with Docker Compose
 	$(COMPOSE) -f $(COMPOSE_FILE) up --build
 
 dev-api: ## Run the API with autoreload (native)
-	cd $(API_DIR) && uv run uvicorn app.main:app --reload --port 8000
+	cd $(API_DIR) && uv run uvicorn app.main:app --reload --port 8000 --no-access-log
 
 dev-web: ## Run the web app (native)
 	cd $(WEB_DIR) && npm run dev
