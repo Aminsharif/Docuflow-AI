@@ -15,8 +15,8 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
+from app.domain.roles import INVITABLE_ROLES
 
-INVITABLE_ROLES = ("admin", "reviewer", "approver", "viewer")
 _ROLE_SQL = ", ".join(f"'{role}'" for role in INVITABLE_ROLES)
 
 

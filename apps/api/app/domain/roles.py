@@ -1,0 +1,35 @@
+"""Domain roles and permissions (no database or framework imports)."""
+
+from enum import StrEnum
+
+ORGANIZATION_ROLES = ("owner", "admin", "reviewer", "approver", "viewer")
+INVITABLE_ROLES = ("admin", "reviewer", "approver", "viewer")
+
+
+class Permission(StrEnum):
+    ORGANIZATION_READ = "organization.read"
+    ORGANIZATION_MANAGE = "organization.manage"
+    MEMBERS_READ = "members.read"
+    MEMBERS_MANAGE = "members.manage"
+
+
+_ALL_ORGANIZATION_PERMISSIONS = frozenset(
+    {
+        Permission.ORGANIZATION_READ,
+        Permission.ORGANIZATION_MANAGE,
+        Permission.MEMBERS_READ,
+        Permission.MEMBERS_MANAGE,
+    }
+)
+
+ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
+    "owner": _ALL_ORGANIZATION_PERMISSIONS,
+    "admin": _ALL_ORGANIZATION_PERMISSIONS,
+    "reviewer": frozenset({Permission.ORGANIZATION_READ, Permission.MEMBERS_READ}),
+    "approver": frozenset({Permission.ORGANIZATION_READ, Permission.MEMBERS_READ}),
+    "viewer": frozenset({Permission.ORGANIZATION_READ, Permission.MEMBERS_READ}),
+}
+
+
+def has_permission(role: str, permission: Permission) -> bool:
+    return permission in ROLE_PERMISSIONS.get(role, frozenset())

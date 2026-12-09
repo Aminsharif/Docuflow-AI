@@ -42,6 +42,7 @@ class Settings(BaseSettings):
 
     session_cookie_name: str = "docuflow_session"
     csrf_cookie_name: str = "docuflow_csrf"
+    active_org_cookie_name: str = "docuflow_org"
     session_ttl_minutes: int = Field(default=720, gt=0)
     cookie_secure: bool = False
 

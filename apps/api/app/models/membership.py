@@ -14,8 +14,8 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, TimestampMixin
+from app.domain.roles import ORGANIZATION_ROLES
 
-ORGANIZATION_ROLES = ("owner", "admin", "reviewer", "approver", "viewer")
 _ROLE_SQL = ", ".join(f"'{role}'" for role in ORGANIZATION_ROLES)
 
 

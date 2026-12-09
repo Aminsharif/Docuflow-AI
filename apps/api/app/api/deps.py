@@ -1,15 +1,22 @@
-"""Shared FastAPI dependencies: CSRF and authenticated user resolution."""
+"""Shared FastAPI dependencies: CSRF, authenticated user, organization RBAC."""
 
 import secrets
+import uuid
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from typing import Annotated, cast
 
-from fastapi import Depends, Request
+from fastapi import Depends, Query, Request
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.db.session import get_db_session
-from app.models import User
+from app.domain.roles import Permission, has_permission
+from app.models import Organization, OrganizationMember, User
+from app.repositories.memberships import MembershipRepository
+from app.repositories.organizations import OrganizationRepository
 from app.services.auth import AuthenticatedUser, AuthService
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "TRACE"})
@@ -63,3 +70,88 @@ async def get_current_user(
     auth: Annotated[AuthenticatedUser, Depends(get_current_auth)],
 ) -> User:
     return auth.user
+
+
+CurrentAuth = Annotated[AuthenticatedUser, Depends(get_current_auth)]
+
+
+class Pagination(BaseModel):
+    limit: int
+    offset: int
+
+
+async def pagination_params(
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> Pagination:
+    return Pagination(limit=limit, offset=offset)
+
+
+@dataclass(frozen=True)
+class OrganizationContext:
+    organization: Organization
+    membership: OrganizationMember
+    user: User
+
+
+def _organization_not_found() -> AppError:
+    return AppError("not_found", "Organization not found.", status_code=404)
+
+
+async def build_org_context(
+    session: AsyncSession,
+    organization_id: uuid.UUID,
+    user: User,
+) -> OrganizationContext:
+    membership = await MembershipRepository(session).get_active(organization_id, user.id)
+    if membership is None:
+        raise _organization_not_found()
+
+    organization = await OrganizationRepository(session).get_by_id(organization_id)
+    if organization is None:
+        raise _organization_not_found()
+
+    return OrganizationContext(
+        organization=organization,
+        membership=membership,
+        user=user,
+    )
+
+
+async def get_org_context(
+    organization_id: uuid.UUID,
+    auth: CurrentAuth,
+    session: DbSession,
+) -> OrganizationContext:
+    return await build_org_context(session, organization_id, auth.user)
+
+
+def require_org_permission(
+    permission: Permission,
+) -> Callable[..., Awaitable[OrganizationContext]]:
+    async def _dependency(
+        context: Annotated[OrganizationContext, Depends(get_org_context)],
+    ) -> OrganizationContext:
+        if not has_permission(context.membership.role, permission):
+            raise AppError(
+                "forbidden",
+                "You do not have permission to perform this action.",
+                status_code=403,
+            )
+        return context
+
+    return _dependency
+
+
+OrgRead = Annotated[
+    OrganizationContext,
+    Depends(require_org_permission(Permission.ORGANIZATION_READ)),
+]
+OrgManage = Annotated[
+    OrganizationContext,
+    Depends(require_org_permission(Permission.ORGANIZATION_MANAGE)),
+]
+OrgMembersRead = Annotated[
+    OrganizationContext,
+    Depends(require_org_permission(Permission.MEMBERS_READ)),
+]

@@ -12,8 +12,8 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 
 > **Status:** Phase 0 (discovery) is complete. Phase 1 (foundation) is in progress.
 > The API skeleton (`apps/api`) runs with health/readiness/version endpoints, PostgreSQL
-> models, an initial Alembic migration, and cookie-session authentication with Argon2id and
-> CSRF, covered by tests.
+> models, an initial Alembic migration, cookie-session authentication with Argon2id and CSRF,
+> and organizations with server-side role-based access, covered by tests.
 > **There is no invoice-processing functionality yet**, the web app and worker do not exist,
 > and nothing has been deployed. No accuracy, customer, savings or production claims are made.
 
@@ -148,6 +148,7 @@ npm run dev
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | Approved Phase 0 decisions |
 | [`docs/adr/`](docs/adr/) | Architecture decision records |
 | [`docs/api/AUTH.md`](docs/api/AUTH.md) | Authentication, cookies and CSRF |
+| [`docs/api/ORGANIZATIONS.md`](docs/api/ORGANIZATIONS.md) | Organizations, roles and tenant isolation |
 
 ## Security
 
