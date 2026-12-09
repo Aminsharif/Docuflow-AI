@@ -1,8 +1,16 @@
-"""API v1 route registration."""
+"""API v1 route registration.
 
-from fastapi import APIRouter
+Every route on this router is CSRF-protected for unsafe methods. Webhook and
+callback routes that authenticate with HMAC must be mounted on a separate router
+so they do not require browser cookies.
+"""
 
-from app.api.v1.routes import operations
+from fastapi import APIRouter, Depends
 
-api_router = APIRouter()
+from app.api.deps import require_csrf
+from app.api.v1.routes import auth, operations, users
+
+api_router = APIRouter(dependencies=[Depends(require_csrf)])
 api_router.include_router(operations.router)
+api_router.include_router(auth.router)
+api_router.include_router(users.router)

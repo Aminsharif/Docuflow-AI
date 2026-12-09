@@ -1,6 +1,6 @@
 """Shared pytest fixtures."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 
 import pytest
@@ -53,6 +53,46 @@ def alembic_config(test_database_url: str) -> Config:
 @pytest.fixture(scope="session")
 def migrated_database(alembic_config: Config) -> None:
     command.upgrade(alembic_config, "head")
+
+
+_AUTH_DEFAULTS: dict[str, object] = {
+    "app_env": "test",
+    "app_secret_key": "test-secret-key-for-tests-only",
+    "cookie_secure": False,
+    "log_level": "CRITICAL",
+    "registration_rate_limit_attempts": 100,
+}
+
+
+@pytest.fixture
+def auth_app_factory(
+    test_database_url: str,
+    migrated_database: None,
+) -> Callable[..., FastAPI]:
+    def _factory(**overrides: object) -> FastAPI:
+        settings = Settings(
+            database_url=test_database_url,
+            test_database_url=test_database_url,
+            **{**_AUTH_DEFAULTS, **overrides},  # type: ignore[arg-type]
+        )
+        return create_app(settings)
+
+    return _factory
+
+
+@pytest.fixture
+def auth_app(auth_app_factory: Callable[..., FastAPI]) -> FastAPI:
+    return auth_app_factory()
+
+
+@pytest.fixture
+async def auth_client(auth_app: FastAPI) -> AsyncIterator[AsyncClient]:
+    transport = ASGITransport(app=auth_app, raise_app_exceptions=False)
+    async with AsyncClient(transport=transport, base_url="http://testserver") as http_client:
+        yield http_client
+    engine = getattr(auth_app.state, "engine", None)
+    if engine is not None:
+        await engine.dispose()
 
 
 @pytest.fixture

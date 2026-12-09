@@ -363,5 +363,6 @@ task 1.3 needs a PostgreSQL role able to create `docuflow_dev` and `docuflow_tes
 | 2026-12-09 | 1.1 Repository hygiene and docs scaffold | Complete | `.gitattributes`, `.editorconfig`, extended `.gitignore`, `.env.example`, `README.md`, `Makefile` |
 | 2026-12-09 | 1.2 Python environment and API skeleton | Complete | uv 0.13.13, Python 3.13.18 managed environment; FastAPI factory, settings, JSON logging, request IDs, error envelope, health/ready/version; 13 tests, ruff and mypy clean |
 | 2026-12-09 | 1.3 Database layer and Alembic | Complete | `docuflow_app` least-privilege role, `docuflow_dev`/`docuflow_test`; async SQLAlchemy engine/session; initial migration (`users`, `organizations`, `organization_members`, `sessions`, `invitations`); migration round-trip and constraint tests; 20 tests total |
-| — | 1.4 Authentication foundation | Next | Argon2id, login/logout/me, HttpOnly sessions, CSRF double-submit, rate limiting |
+| 2026-12-09 | 1.4 Authentication foundation | Complete | Argon2id, register/login/logout/logout-all/me, opaque hashed sessions, HttpOnly cookies, CSRF double-submit, per-process rate limits, production cookie/secret validation; 34 tests total |
+| — | 1.5 Organization and membership | Next | Create org (Owner), switch/list orgs, member roles, central RBAC dependency, cross-org tests |
 
