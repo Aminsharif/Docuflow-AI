@@ -11,7 +11,8 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 ```
 
 > **Status:** Phase 0 (discovery) is complete. Phase 1 (foundation) is in progress.
-> The API skeleton (`apps/api`) runs with health/readiness/version endpoints and tests.
+> The API skeleton (`apps/api`) runs with health/readiness/version endpoints, PostgreSQL
+> models and an initial Alembic migration, covered by tests.
 > **There is no invoice-processing functionality yet**, the web app and worker do not exist,
 > and nothing has been deployed. No accuracy, customer, savings or production claims are made.
 
@@ -61,9 +62,14 @@ implementation plan.
 
 ### API (available now)
 
+Prerequisites: PostgreSQL 18 with a dedicated role (not `postgres`) and the
+`docuflow_dev` / `docuflow_test` databases. Credentials belong in the git-ignored `.env`;
+use `.env.example` as the template. See [`docs/architecture/DATABASE.md`](docs/architecture/DATABASE.md).
+
 ```bash
 cd apps/api
 uv sync                      # creates .venv from uv.lock (Python 3.13.18)
+uv run alembic upgrade head  # apply migrations (uses DATABASE_URL)
 uv run uvicorn app.main:app --reload --port 8000 --no-access-log
 ```
 
@@ -76,12 +82,11 @@ Then:
 | `http://localhost:8000/api/v1/version` | Application metadata |
 | `http://localhost:8000/api/docs` | OpenAPI UI (disabled in production) |
 
-`/ready` returns `503` until `DATABASE_URL` is configured and reachable. Copy
-`.env.example` to `.env` at the repository root and fill in local values.
+`/ready` returns `503` until `DATABASE_URL` is configured and reachable.
 
 ```bash
 cd apps/api
-uv run pytest          # backend tests
+uv run pytest          # backend tests (uses TEST_DATABASE_URL)
 uv run ruff check .
 uv run ruff format --check .
 uv run mypy app

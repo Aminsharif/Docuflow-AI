@@ -1,0 +1,128 @@
+# Database Architecture
+
+PostgreSQL is the source of truth for DocuFlow AI. This document describes the Phase 1
+foundation schema, conventions and migration workflow. Document, invoice, validation,
+approval, outbox and audit tables are added in later phases.
+
+## Conventions
+
+| Rule | Implementation |
+|---|---|
+| Primary keys | UUID (`gen_random_uuid()` semantics provided by the application) |
+| Timestamps | `TIMESTAMPTZ`, stored in UTC; the application engine sets `timezone=UTC` |
+| Money (later phases) | `NUMERIC(18,4)`, Python `Decimal`, strings in JSON — never floats |
+| Tenant ownership | Every tenant table carries `organization_id` (enforced from Phase 1.5) |
+| Naming | Explicit metadata naming convention (`pk_`, `fk_`, `uq_`, `ck_`, `ix_`) |
+| Enums | `VARCHAR` + `CHECK` constraints instead of PostgreSQL enum types (simpler migrations) |
+| Schema changes | Alembic only; no manual production edits |
+
+## Phase 1 tables
+
+```text
+users 1───* organization_members *───1 organizations
+  │                                      │
+  │                                      └──* invitations
+  └──* sessions
+```
+
+### `users`
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | UUID | PK |
+| `email` | varchar(320) | Unique; application normalizes to lowercase |
+| `password_hash` | varchar(255) | Argon2id hash (Phase 1.4) |
+| `display_name` | varchar(120) | |
+| `email_verified_at` | timestamptz | Nullable |
+| `status` | varchar(20) | `active` / `suspended` (CHECK) |
+| `created_at`, `updated_at` | timestamptz | DB defaults |
+
+### `organizations`
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | UUID | PK |
+| `name` | varchar(200) | |
+| `slug` | varchar(80) | Unique |
+| `default_currency` | varchar(3) | Default `USD`, length CHECK |
+| `settings_json` | jsonb | Default `{}` |
+| `created_at`, `updated_at` | timestamptz | |
+
+### `organization_members`
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | UUID | PK |
+| `organization_id` | UUID | FK → organizations, ON DELETE CASCADE, indexed |
+| `user_id` | UUID | FK → users, ON DELETE CASCADE, indexed |
+| `role` | varchar(20) | `owner`, `admin`, `reviewer`, `approver`, `viewer` (CHECK) |
+| `status` | varchar(20) | `active` / `suspended` (CHECK) |
+| `joined_at` | timestamptz | Nullable |
+| `created_at`, `updated_at` | timestamptz | |
+
+Constraint: `UNIQUE (organization_id, user_id)` — one membership per user per organization.
+
+### `sessions`
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | UUID | PK |
+| `user_id` | UUID | FK → users, ON DELETE CASCADE, indexed |
+| `token_hash` | varchar(64) | Unique SHA-256 of the opaque session token |
+| `user_agent` | varchar(512) | Truncated; nullable |
+| `ip_hash` | varchar(64) | Hashed; nullable |
+| `created_at` | timestamptz | |
+| `last_used_at`, `revoked_at` | timestamptz | Nullable |
+| `expires_at` | timestamptz | Indexed |
+
+Raw session tokens are never stored.
+
+### `invitations`
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | UUID | PK |
+| `organization_id` | UUID | FK → organizations, ON DELETE CASCADE |
+| `email` | varchar(320) | Normalized |
+| `role` | varchar(20) | `admin`, `reviewer`, `approver`, `viewer` (owner cannot be invited) |
+| `token_hash` | varchar(64) | Unique |
+| `created_by` | UUID | FK → users, ON DELETE SET NULL |
+| `created_at` | timestamptz | |
+| `expires_at` | timestamptz | Indexed; CHECK `expires_at > created_at` |
+| `accepted_at` | timestamptz | Nullable; single use enforced in the service layer |
+
+Index: `(organization_id, email)` for pending-invitation lookups.
+
+## Local setup
+
+The local PostgreSQL 18 instance hosts two dedicated databases:
+
+- `docuflow_dev` — development
+- `docuflow_test` — automated tests (owned by the app role)
+
+Both are accessed by the least-privilege role `docuflow_app`, which is **not** a superuser
+and cannot create databases or roles. Credentials live only in the git-ignored `.env`;
+`.env.example` contains placeholders.
+
+## Migration workflow
+
+Run from `apps/api`:
+
+```bash
+uv run alembic upgrade head          # apply
+uv run alembic current               # show revision
+uv run alembic downgrade -1          # one step back (review before use)
+uv run alembic revision --autogenerate -m "describe change"
+```
+
+- Every schema change requires a reviewed migration.
+- Migrations run as the application role; no manual schema edits.
+- Tests apply migrations to `docuflow_test` and exercise a full downgrade/upgrade round trip.
+- Per-test isolation uses an outer transaction plus a savepoint, rolled back after each test.
+
+## Deferred tables
+
+`documents`, `extraction_runs`, `invoices`, `invoice_items`, `validation_results`,
+`approvals`, `field_changes`, `integrations`, `outbox_events`, `workflow_executions`,
+`audit_logs`, `jobs`, `idempotency_keys` and `demo_sessions` are introduced in Phases 2–4.
+Money columns will use `NUMERIC(18,4)` per ADR-0006.

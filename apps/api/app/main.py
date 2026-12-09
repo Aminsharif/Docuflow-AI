@@ -11,6 +11,7 @@ from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
+from app.db.session import create_engine, create_session_factory
 
 logger = logging.getLogger(__name__)
 
@@ -22,6 +23,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     the cached ``get_settings()``.
     """
     resolved = settings or get_settings()
+    engine = create_engine(resolved)
+    session_factory = create_session_factory(engine) if engine is not None else None
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -31,6 +34,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             extra={"environment": resolved.app_env, "version": resolved.app_version},
         )
         yield
+        if engine is not None:
+            await engine.dispose()
         logger.info("api_stopped")
 
     app = FastAPI(
@@ -42,6 +47,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = resolved
+    app.state.engine = engine
+    app.state.session_factory = session_factory
     app.add_middleware(RequestContextMiddleware)
     register_exception_handlers(app)
     app.include_router(api_router, prefix="/api/v1")

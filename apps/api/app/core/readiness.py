@@ -1,31 +1,26 @@
 """Dependency readiness probes.
 
 The API process is healthy if it can serve requests; it is ready only if its
-required dependencies are reachable. This probe uses the configured database URL
-and never exposes connection details to callers.
+required dependencies are reachable. Probes run against the pooled SQLAlchemy
+engine and never expose connection details to callers.
 """
 
-from contextlib import suppress
+import asyncio
 
-import asyncpg
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 
-async def check_database(database_url: str | None, *, connect_timeout: float = 2.0) -> bool:
+async def check_database(engine: AsyncEngine | None, *, probe_timeout: float = 2.0) -> bool:
     """Return True only when a one-statement query succeeds."""
-    if not database_url:
-        return False
-
-    dsn = database_url.replace("postgresql+asyncpg://", "postgresql://", 1)
-    try:
-        connection = await asyncpg.connect(dsn=dsn, timeout=connect_timeout)
-    except Exception:
+    if engine is None:
         return False
 
     try:
-        value = await connection.fetchval("SELECT 1")
-        return bool(value == 1)
+        async with asyncio.timeout(probe_timeout):
+            async with engine.connect() as connection:
+                result = await connection.execute(text("SELECT 1"))
+                value = result.scalar_one()
+                return bool(value == 1)
     except Exception:
         return False
-    finally:
-        with suppress(Exception):
-            await connection.close()

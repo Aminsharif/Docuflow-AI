@@ -24,7 +24,8 @@ async def health() -> HealthResponse:
 async def ready(request: Request) -> JSONResponse:
     """Readiness probe: required dependencies are reachable."""
     settings = request.app.state.settings
-    database_up = await check_database(settings.database_url)
+    engine = getattr(request.app.state, "engine", None)
+    database_up = await check_database(engine)
     if not settings.database_url:
         database_state = "not_configured"
     else:

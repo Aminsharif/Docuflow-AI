@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     log_level: LogLevel = "INFO"
 
     database_url: str | None = None
+    test_database_url: str | None = None
     db_pool_size: int = 5
 
     @property
