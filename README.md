@@ -13,9 +13,10 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 > **Status:** Phase 0 (discovery) is complete. Phase 1 (foundation) is in progress.
 > The API skeleton (`apps/api`) runs with health/readiness/version endpoints, PostgreSQL
 > models, an initial Alembic migration, cookie-session authentication with Argon2id and CSRF,
-> and organizations with server-side role-based access, covered by tests.
-> **There is no invoice-processing functionality yet**, the web app and worker do not exist,
-> and nothing has been deployed. No accuracy, customer, savings or production claims are made.
+> and organizations with server-side role-based access. The web scaffold (`apps/web`) provides
+> login/registration, an organization switcher and a dashboard. Both are covered by tests.
+> **There is no invoice-processing functionality yet**, the worker does not exist, and nothing
+> has been deployed. No accuracy, customer, savings or production claims are made.
 
 The product and architecture baseline is [`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md). Discovery
 findings and the phased build plan are in [`docs/REPOSITORY_AUDIT.md`](docs/REPOSITORY_AUDIT.md)
@@ -56,8 +57,8 @@ n8n/            Workflow exports and integration documentation
 docs/           Plan, audit, ADRs, architecture, security, testing, deployment
 ```
 
-Only `docs/` and `apps/api/` exist today. The rest is created incrementally per the
-implementation plan.
+Only `docs/`, `apps/api/` and `apps/web/` exist today. The rest is created incrementally per
+the implementation plan.
 
 ## Local development
 
@@ -97,9 +98,32 @@ uv run ruff format --check .
 uv run mypy app
 ```
 
-> Commands for the web app, worker and database migrations become available as Phase 1
-> tasks land. Do not assume a command works because it appears below; the README is updated
-> as each target is implemented and verified.
+### Web app (available now)
+
+```bash
+# from the repository root
+npm install
+npm run dev:web        # Next.js on http://localhost:3000
+```
+
+The web app proxies `/api/*` to `API_ORIGIN` (default `http://127.0.0.1:8000`), so cookies and
+CSRF are same-origin in the browser. See
+[`docs/architecture/FRONTEND.md`](docs/architecture/FRONTEND.md) and
+[`apps/web/.env.example`](apps/web/.env.example).
+
+```bash
+npm run test --workspace @docuflow/web
+npm run lint --workspace @docuflow/web
+npm run typecheck --workspace @docuflow/web
+npm run build --workspace @docuflow/web
+```
+
+Start the API first, then open `http://localhost:3000`, register, and create an organization.
+The app shell, organization switcher and auth pages are implemented; invoice screens are not.
+
+> Docker Compose, worker and deployment commands become available in Phase 1.7 and later.
+> Do not assume a command works because it appears below; the README is updated as each target
+> is implemented and verified.
 
 Planned quick start (Phase 1.7):
 
@@ -124,19 +148,23 @@ cd apps/web
 npm run dev
 ```
 
-## Common commands (planned)
+## Common commands
 
 | Command | Purpose |
 |---|---|
 | `make install` | Install locked backend and frontend dependencies |
-| `make dev` | Start local services |
+| `make dev` | Start the full local stack (Phase 1.7) |
+| `make dev-api` / `make dev-web` | Run one service natively |
 | `make migrate` | Apply Alembic migrations |
 | `make migration m="..."` | Create a new migration |
 | `make test` | Backend and frontend tests |
 | `make lint` | Ruff + ESLint |
 | `make format` | Ruff format + Prettier |
-| `make typecheck` | mypy/pyright + TypeScript |
+| `make typecheck` | mypy + TypeScript |
 | `make db-up` / `make db-down` | Start/stop the optional Compose database |
+
+`make` is optional on Windows; run the underlying `uv` and `npm` commands directly if it is
+not installed.
 
 ## Documentation
 
@@ -149,6 +177,7 @@ npm run dev
 | [`docs/adr/`](docs/adr/) | Architecture decision records |
 | [`docs/api/AUTH.md`](docs/api/AUTH.md) | Authentication, cookies and CSRF |
 | [`docs/api/ORGANIZATIONS.md`](docs/api/ORGANIZATIONS.md) | Organizations, roles and tenant isolation |
+| [`docs/architecture/FRONTEND.md`](docs/architecture/FRONTEND.md) | Next.js structure, auth flow and testing |
 
 ## Security
 
