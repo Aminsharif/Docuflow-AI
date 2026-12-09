@@ -28,8 +28,14 @@ apps/web/
     organizations/   create-organization form
     providers/       session and organization contexts
     ui/              button, input, label, card, alert, badge, select, spinner
-  lib/api/           typed fetch client, error type, API types
+  lib/api/           client singleton + type re-exports
   tests/             component tests and Vitest setup
+
+packages/api-client/
+  openapi.json                 committed FastAPI schema snapshot
+  src/generated/schema.d.ts    generated types (do not edit)
+  src/client.ts                curated fetch/CSRF/error wrapper
+  src/index.ts                 public exports
 ```
 
 ## Routing and guards
@@ -44,8 +50,9 @@ apps/web/
 ## Session and CSRF flow
 
 1. `SessionProvider` calls `GET /api/v1/users/me` on mount; a `401` means signed out.
-2. The API client sends `credentials: "same-origin"` and uses the Next rewrite `/api/*` →
-   `API_ORIGIN` so cookies are first-party.
+2. The API client (`packages/api-client`, generated from OpenAPI) sends
+   `credentials: "same-origin"` and uses the Next rewrite `/api/*` → `API_ORIGIN` so cookies are
+   first-party.
 3. For POST/PATCH/DELETE, the client first calls `GET /api/v1/auth/csrf`, reads the
    `docuflow_csrf` cookie, and sends it as `X-CSRF-Token`.
 4. Login/registration call the API, refresh the session, and navigate to `/dashboard`.
@@ -84,10 +91,13 @@ npm run test --workspace @docuflow/web
 npm run typecheck --workspace @docuflow/web
 npm run lint --workspace @docuflow/web
 npm run build --workspace @docuflow/web
+npm run test --workspace @docuflow/api-client
 ```
 
 Implemented component tests: button interaction/disabled state, login form submission and API
-error display/validation messaging, and organization switcher selection/empty state.
+error display/validation messaging, and organization switcher selection/empty state. The API
+client package adds six tests for CSRF bootstrapping, error envelopes, 204 responses and network
+failures.
 
 ## Configuration
 
@@ -107,5 +117,6 @@ Next reads `.env*` from `apps/web`, not the repository root.
 - No Playwright E2E suite yet (planned for Phase 5).
 - Navigation items beyond Dashboard are disabled placeholders marked "Soon".
 - No dark mode, internationalisation, or offline behaviour.
-- The API client is hand-written; task 1.8 can replace it with an OpenAPI-generated client.
+- The API contract is generated from FastAPI/OpenAPI into `packages/api-client`; committed
+  generated files can drift until the CI check in task 1.9.
 - No document, approval or automation UI exists yet.

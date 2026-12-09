@@ -1,0 +1,11 @@
+import { createApiClient } from "@docuflow/api-client";
+
+export { ApiError, getErrorMessage } from "@docuflow/api-client";
+
+const client = createApiClient({
+  baseUrl: process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api/v1",
+  csrfCookieName: process.env.NEXT_PUBLIC_CSRF_COOKIE_NAME ?? "docuflow_csrf",
+});
+
+export const authApi = client.auth;
+export const organizationsApi = client.organizations;

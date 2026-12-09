@@ -1,0 +1,89 @@
+# Typed API Client
+
+`packages/api-client` is the single typed client for the DocuFlow API. It is generated from the
+FastAPI OpenAPI schema and consumed by `apps/web`.
+
+## Pipeline
+
+```bash
+make openapi
+```
+
+Equivalent commands:
+
+```bash
+cd apps/api
+uv run python -m scripts.export_openapi          # writes packages/api-client/openapi.json
+cd ../..
+npm run generate:api                              # regenerates src/generated/schema.d.ts
+npm run typecheck --workspace @docuflow/api-client
+```
+
+| File | Role |
+|---|---|
+| `apps/api/scripts/export_openapi.py` | Builds the FastAPI app and dumps `app.openapi()` deterministically (sorted keys) |
+| `packages/api-client/openapi.json` | Committed contract snapshot for review and regeneration |
+| `packages/api-client/src/generated/schema.d.ts` | Committed `openapi-typescript` output (types only) |
+| `packages/api-client/src/client.ts` | Curated runtime wrapper: fetch, CSRF, errors, typed methods |
+| `packages/api-client/src/index.ts` | Public exports |
+
+The generated files are committed so CI and the web build do not need Python or a running API.
+Regenerate and commit them whenever an API schema changes. Task 1.9 can add a CI drift check.
+
+## Public surface
+
+```ts
+import { createApiClient, ApiError, getErrorMessage } from "@docuflow/api-client";
+
+const api = createApiClient({
+  baseUrl: "/api/v1",
+  csrfCookieName: "docuflow_csrf",
+});
+
+const user = await api.auth.me();
+const organizations = await api.organizations.list();
+const created = await api.organizations.create({ name: "Acme Supplies" });
+```
+
+| Config | Default | Purpose |
+|---|---|---|
+| `baseUrl` | `/api/v1` | API base path (same-origin proxy) |
+| `csrfCookieName` | `docuflow_csrf` | Double-submit cookie name |
+| `fetchImpl` | global `fetch` | Injectable fetch for tests/runtimes |
+
+Methods throw `ApiError` (`status`, `code`, `details`, `requestId`) for non-2xx responses and
+network failures. `getErrorMessage` maps 422 to a safe generic message.
+
+## CSRF and cookies
+
+Every POST/PATCH/DELETE first calls `GET /auth/csrf`, reads the CSRF cookie, and sends
+`X-CSRF-Token`. Requests use `credentials: "same-origin"`. The session cookie is HttpOnly and is
+never touched by JavaScript.
+
+## Curated types
+
+Generated schemas describe the wire format. The wrapper curates a few ergonomics:
+
+- `Organization.role` is narrowed to the five known roles instead of `string`.
+- `CreateOrganizationInput` makes `default_currency` optional (the API default is `USD`).
+- The error envelope is declared locally because FastAPI does not currently expose it as a
+  response model.
+
+Do not hand-edit `src/generated/schema.d.ts`; change the API schema and regenerate.
+
+## Tests
+
+```bash
+npm run test --workspace @docuflow/api-client
+```
+
+Covered: current-user request, CSRF bootstrap and header injection, error-envelope mapping,
+204 handling, validation messaging and network-failure mapping.
+
+## Known limitations
+
+- Types are compile-time only; responses are not runtime-validated.
+- Pagination helpers and member-listing methods are not wrapped yet; add them when the UI needs
+  them.
+- No automatic CI check that committed generated files match the current schema (planned 1.9).
+- The client targets browsers and same-origin cookies; it is not a server-side service client.

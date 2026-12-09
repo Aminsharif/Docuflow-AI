@@ -16,7 +16,7 @@ API_DIR := apps/api
 WEB_DIR := apps/web
 
 .PHONY: help install dev compose-config down logs migrate-docker check-compose-env \
-        dev-api dev-web dev-worker migrate migration test test-api test-web \
+        dev-api dev-web dev-worker migrate migration openapi test test-api test-web \
         lint format typecheck db-up db-down clean
 
 help: ## Show available targets
@@ -63,6 +63,11 @@ migrate: ## Apply all Alembic migrations (native)
 migration: ## Create a migration: make migration m="add table"
 	@test -n "$(m)" || (echo 'Usage: make migration m="description"' && exit 1)
 	cd $(API_DIR) && uv run alembic revision --autogenerate -m "$(m)"
+
+openapi: ## Export the OpenAPI schema and regenerate the typed client
+	cd $(API_DIR) && uv run python -m scripts.export_openapi
+	npm run generate:api
+	npm run typecheck --workspace @docuflow/api-client
 
 test: test-api test-web ## Run backend and frontend tests
 

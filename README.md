@@ -14,8 +14,9 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 > The API skeleton (`apps/api`) runs with health/readiness/version endpoints, PostgreSQL
 > models, an initial Alembic migration, cookie-session authentication with Argon2id and CSRF,
 > and organizations with server-side role-based access. The web scaffold (`apps/web`) provides
-> login/registration, an organization switcher and a dashboard. A Docker Compose local stack
-> runs PostgreSQL, API, worker and web. All are covered by tests.
+> login/registration, an organization switcher and a dashboard, using the generated
+> `packages/api-client`. A Docker Compose local stack runs PostgreSQL, API, worker and web.
+> All are covered by tests.
 > **There is no invoice-processing functionality yet**, the worker is a placeholder, and nothing
 > has been deployed. No accuracy, customer, savings or production claims are made.
 
@@ -58,8 +59,8 @@ n8n/            Workflow exports and integration documentation
 docs/           Plan, audit, ADRs, architecture, security, testing, deployment
 ```
 
-Only `docs/`, `apps/api/` and `apps/web/` exist today. The rest is created incrementally per
-the implementation plan.
+Only `docs/`, `apps/api/`, `apps/web/` and `packages/api-client/` exist today. The rest is
+created incrementally per the implementation plan.
 
 ## Local development
 
@@ -162,6 +163,7 @@ uv run python -m app.workers.runner
 | `make dev-api` / `make dev-web` | Run one service natively |
 | `make migrate` | Apply Alembic migrations |
 | `make migration m="..."` | Create a new migration |
+| `make openapi` | Export the API schema and regenerate the typed client |
 | `make test` | Backend and frontend tests |
 | `make lint` | Ruff + ESLint |
 | `make format` | Ruff format + Prettier |
@@ -182,6 +184,7 @@ not installed.
 | [`docs/adr/`](docs/adr/) | Architecture decision records |
 | [`docs/api/AUTH.md`](docs/api/AUTH.md) | Authentication, cookies and CSRF |
 | [`docs/api/ORGANIZATIONS.md`](docs/api/ORGANIZATIONS.md) | Organizations, roles and tenant isolation |
+| [`docs/api/CLIENT.md`](docs/api/CLIENT.md) | Generated typed client, CSRF and regeneration |
 | [`docs/architecture/FRONTEND.md`](docs/architecture/FRONTEND.md) | Next.js structure, auth flow and testing |
 | [`docs/deployment/LOCAL_DEVELOPMENT.md`](docs/deployment/LOCAL_DEVELOPMENT.md) | Compose and native local workflows |
 

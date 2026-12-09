@@ -5,6 +5,7 @@ const apiOrigin = process.env.API_ORIGIN ?? "http://127.0.0.1:8000";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  transpilePackages: ["@docuflow/api-client"],
   async rewrites() {
     return [
       {

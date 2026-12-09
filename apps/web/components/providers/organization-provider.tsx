@@ -74,7 +74,7 @@ export function OrganizationProvider({ children }: { children: ReactNode }) {
 
   const createOrganization = useCallback(
     async (name: string) => {
-      const created = await organizationsApi.create(name);
+      const created = await organizationsApi.create({ name });
       await refresh();
       setCurrent(created);
       return created;
