@@ -352,3 +352,14 @@ Still to confirm in their own phases (not blockers for task 1.1):
 
 Phase 1 starts with task **1.1** only, after the baseline commit. Task 1.2 installs `uv`;
 task 1.3 needs a PostgreSQL role able to create `docuflow_dev` and `docuflow_test`.
+
+---
+
+## 17. Progress log
+
+| Date | Task | Status | Notes |
+|---|---|---|---|
+| 2026-12-09 | Phase 0 — audit, plan, ADRs | Complete | Baseline commit `d68a7b2`; approvals in `docs/DECISIONS.md` |
+| 2026-12-09 | 1.1 Repository hygiene and docs scaffold | Complete | `.gitattributes`, `.editorconfig`, extended `.gitignore`, `.env.example`, `README.md`, `Makefile` |
+| — | 1.2 Python environment and API skeleton | Next | Requires `uv` installation |
+
