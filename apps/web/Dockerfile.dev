@@ -5,6 +5,7 @@ RUN apk add --no-cache libc6-compat
 WORKDIR /workspace
 COPY package.json package-lock.json ./
 COPY apps/web/package.json apps/web/package.json
+COPY packages/api-client/package.json packages/api-client/package.json
 RUN npm ci --no-audit --no-fund
 
 FROM node:24-alpine
@@ -15,6 +16,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /workspace/node_modules ./node_modules
 COPY package.json ./
 COPY apps/web ./apps/web
+COPY packages/api-client ./packages/api-client
 
 EXPOSE 3000
 
