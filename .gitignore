@@ -253,6 +253,7 @@ playwright/.cache/
 # Local environment overrides (keep .env.example tracked)
 .env.*
 !.env.example
+!.env.compose.example
 
 # OS metadata
 .DS_Store

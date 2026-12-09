@@ -1,19 +1,23 @@
 # DocuFlow AI — developer commands
 #
-# GNU Make is optional on Windows. These targets reference the Phase 1+ layout and
-# become active as the corresponding tasks land. See docs/IMPLEMENTATION_PLAN.md.
+# GNU Make is optional on Windows. Run the underlying uv/npm/docker commands
+# directly if Make is unavailable. See docs/deployment/LOCAL_DEVELOPMENT.md.
 #
 # Usage: make help
 
 SHELL := /bin/sh
 
 COMPOSE ?= docker compose
+COMPOSE_FILE ?= docker-compose.yml
+COMPOSE_ENV_FILE ?= .env.compose
+COMPOSE_CMD = $(COMPOSE) -f $(COMPOSE_FILE) --env-file $(COMPOSE_ENV_FILE)
+
 API_DIR := apps/api
 WEB_DIR := apps/web
-COMPOSE_FILE := docker-compose.yml
 
-.PHONY: help install dev dev-api dev-web dev-worker migrate migration \
-        test test-api test-web lint format typecheck db-up db-down clean
+.PHONY: help install dev compose-config down logs migrate-docker check-compose-env \
+        dev-api dev-web dev-worker migrate migration test test-api test-web \
+        lint format typecheck db-up db-down clean
 
 help: ## Show available targets
 	@echo "DocuFlow AI developer targets"
@@ -22,11 +26,27 @@ help: ## Show available targets
 		awk 'BEGIN {FS = ":.*?## "}; {printf "  %-16s %s\n", $$1, $$2}'
 
 install: ## Install locked backend and frontend dependencies
-	npm install
+	npm ci
 	cd $(API_DIR) && uv sync
 
-dev: ## Start the local stack with Docker Compose
-	$(COMPOSE) -f $(COMPOSE_FILE) up --build
+check-compose-env: ## Verify .env.compose exists before running Compose
+	@test -f $(COMPOSE_ENV_FILE) || \
+		(echo "Missing $(COMPOSE_ENV_FILE). Copy .env.compose.example and fill in local values." && exit 1)
+
+compose-config: check-compose-env ## Validate and print the resolved Compose configuration
+	$(COMPOSE_CMD) config
+
+dev: check-compose-env ## Start PostgreSQL, API, worker and web with Docker Compose
+	$(COMPOSE_CMD) up --build
+
+down: check-compose-env ## Stop and remove the Compose containers (keeps volumes)
+	$(COMPOSE_CMD) down
+
+logs: check-compose-env ## Follow Compose logs
+	$(COMPOSE_CMD) logs -f --tail=100
+
+migrate-docker: check-compose-env ## Apply migrations inside the API container
+	$(COMPOSE_CMD) run --rm api alembic upgrade head
 
 dev-api: ## Run the API with autoreload (native)
 	cd $(API_DIR) && uv run uvicorn app.main:app --reload --port 8000 --no-access-log
@@ -37,7 +57,7 @@ dev-web: ## Run the web app (native)
 dev-worker: ## Run the background worker (native)
 	cd $(API_DIR) && uv run python -m app.workers.runner
 
-migrate: ## Apply all Alembic migrations
+migrate: ## Apply all Alembic migrations (native)
 	cd $(API_DIR) && uv run alembic upgrade head
 
 migration: ## Create a migration: make migration m="add table"
@@ -64,11 +84,11 @@ typecheck: ## Type-check backend and frontend
 	cd $(API_DIR) && uv run mypy app
 	cd $(WEB_DIR) && npm run typecheck
 
-db-up: ## Start the optional Compose database
-	$(COMPOSE) -f $(COMPOSE_FILE) up -d db
+db-up: check-compose-env ## Start only the Compose database
+	$(COMPOSE_CMD) up -d db
 
-db-down: ## Stop the optional Compose database
-	$(COMPOSE) -f $(COMPOSE_FILE) stop db
+db-down: check-compose-env ## Stop the Compose database
+	$(COMPOSE_CMD) stop db
 
 clean: ## Remove local caches and build output (does not touch the database)
 	rm -rf $(WEB_DIR)/.next $(WEB_DIR)/coverage

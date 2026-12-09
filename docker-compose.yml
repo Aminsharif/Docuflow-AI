@@ -1,0 +1,115 @@
+name: docuflow-ai
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-docuflow_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.compose}
+      POSTGRES_DB: ${POSTGRES_DB:-docuflow_dev}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./infrastructure/docker/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    stop_grace_period: 10s
+
+  api:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile.dev
+    environment:
+      APP_ENV: development
+      APP_NAME: DocuFlow AI
+      APP_BASE_URL: http://localhost:3000
+      APP_SECRET_KEY: ${APP_SECRET_KEY:?Set APP_SECRET_KEY in .env.compose}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-docuflow_app}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.compose}@db:5432/${POSTGRES_DB:-docuflow_dev}
+      LOG_LEVEL: INFO
+      COOKIE_SECURE: "false"
+      STORAGE_BACKEND: local
+      LOCAL_STORAGE_PATH: /data/storage
+      DEMO_MODE: "true"
+    command: >
+      sh -c "alembic upgrade head &&
+             uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --no-access-log"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./apps/api/app:/app/app
+      - ./apps/api/migrations:/app/migrations
+      - ./apps/api/alembic.ini:/app/alembic.ini:ro
+      - storage_data:/data/storage
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=2)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  worker:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile.dev
+    environment:
+      APP_ENV: development
+      APP_NAME: DocuFlow AI
+      APP_SECRET_KEY: ${APP_SECRET_KEY:?Set APP_SECRET_KEY in .env.compose}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-docuflow_app}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.compose}@db:5432/${POSTGRES_DB:-docuflow_dev}
+      LOG_LEVEL: INFO
+      STORAGE_BACKEND: local
+      LOCAL_STORAGE_PATH: /data/storage
+    command: ["python", "-m", "app.workers.runner"]
+    volumes:
+      - ./apps/api/app:/app/app
+      - storage_data:/data/storage
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile.dev
+    environment:
+      API_ORIGIN: http://api:8000
+      NEXT_PUBLIC_API_BASE_URL: /api/v1
+      NEXT_PUBLIC_CSRF_COOKIE_NAME: docuflow_csrf
+      NEXT_TELEMETRY_DISABLED: "1"
+      WATCHPACK_POLLING: "true"
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./apps/web:/workspace/apps/web
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/login').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 30s
+
+volumes:
+  postgres_data:
+  storage_data:

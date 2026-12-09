@@ -366,5 +366,6 @@ task 1.3 needs a PostgreSQL role able to create `docuflow_dev` and `docuflow_tes
 | 2026-12-09 | 1.4 Authentication foundation | Complete | Argon2id, register/login/logout/logout-all/me, opaque hashed sessions, HttpOnly cookies, CSRF double-submit, per-process rate limits, production cookie/secret validation; 34 tests total |
 | 2026-12-09 | 1.5 Organization and membership | Complete | Org create/list/detail/update, member list, active-org cookie, centralized permission dependencies, slug handling, cross-tenant denial and RBAC tests; 50 tests total; no schema change |
 | 2026-12-09 | 1.6 Frontend scaffold | Complete | Next.js 16 + Tailwind 4 + shadcn-style UI, auth pages, app shell, org switcher, session/org providers, typed API client, 8 Vitest/RTL tests, lint/typecheck/build clean |
-| — | 1.7 Local developer workflow | Next | Docker Compose for Postgres/API/web/worker, healthchecks, Makefile verification, smoke test |
+| 2026-12-09 | 1.7 Local developer workflow | Complete | Docker Compose (Postgres 18, API, worker, web) with healthchecks, auto-migrations, test DB init, volumes, generated local env file; verified stack and proxied auth flow; Makefile targets documented; 51 backend + 8 frontend tests |
+| — | 1.8 Typed API client | Next | Generate/curate the API client package and replace hand-written web types |
 

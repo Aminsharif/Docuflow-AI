@@ -1,0 +1,21 @@
+# syntax=docker/dockerfile:1
+
+FROM node:24-alpine AS deps
+RUN apk add --no-cache libc6-compat
+WORKDIR /workspace
+COPY package.json package-lock.json ./
+COPY apps/web/package.json apps/web/package.json
+RUN npm ci --no-audit --no-fund
+
+FROM node:24-alpine
+RUN apk add --no-cache libc6-compat
+WORKDIR /workspace
+ENV NEXT_TELEMETRY_DISABLED=1
+
+COPY --from=deps /workspace/node_modules ./node_modules
+COPY package.json ./
+COPY apps/web ./apps/web
+
+EXPOSE 3000
+
+CMD ["npm", "run", "dev:web"]

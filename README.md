@@ -14,8 +14,9 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 > The API skeleton (`apps/api`) runs with health/readiness/version endpoints, PostgreSQL
 > models, an initial Alembic migration, cookie-session authentication with Argon2id and CSRF,
 > and organizations with server-side role-based access. The web scaffold (`apps/web`) provides
-> login/registration, an organization switcher and a dashboard. Both are covered by tests.
-> **There is no invoice-processing functionality yet**, the worker does not exist, and nothing
+> login/registration, an organization switcher and a dashboard. A Docker Compose local stack
+> runs PostgreSQL, API, worker and web. All are covered by tests.
+> **There is no invoice-processing functionality yet**, the worker is a placeholder, and nothing
 > has been deployed. No accuracy, customer, savings or production claims are made.
 
 The product and architecture baseline is [`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md). Discovery
@@ -62,7 +63,29 @@ the implementation plan.
 
 ## Local development
 
-### API (available now)
+### Docker Compose (all services)
+
+Requires Docker Desktop/Engine with Compose v2. Compose uses its own PostgreSQL volume on host
+port `5433` and does not touch the host database.
+
+```bash
+cp .env.compose.example .env.compose   # fill POSTGRES_PASSWORD and APP_SECRET_KEY
+docker compose --env-file .env.compose up --build
+# or: make dev
+```
+
+| URL | Service |
+|---|---|
+| `http://localhost:3000` | Web app |
+| `http://localhost:8000/api/v1/health` | API liveness |
+| `http://localhost:8000/api/v1/ready` | API readiness |
+| `http://localhost:8000/api/docs` | OpenAPI UI |
+
+The API container applies migrations on start. See
+[`docs/deployment/LOCAL_DEVELOPMENT.md`](docs/deployment/LOCAL_DEVELOPMENT.md) for services,
+reset warnings and troubleshooting.
+
+### API (native)
 
 Prerequisites: PostgreSQL 18 with a dedicated role (not `postgres`) and the
 `docuflow_dev` / `docuflow_test` databases. Credentials belong in the git-ignored `.env`;
@@ -98,7 +121,7 @@ uv run ruff format --check .
 uv run mypy app
 ```
 
-### Web app (available now)
+### Web app (native)
 
 ```bash
 # from the repository root
@@ -121,32 +144,14 @@ npm run build --workspace @docuflow/web
 Start the API first, then open `http://localhost:3000`, register, and create an organization.
 The app shell, organization switcher and auth pages are implemented; invoice screens are not.
 
-> Docker Compose, worker and deployment commands become available in Phase 1.7 and later.
-> Do not assume a command works because it appears below; the README is updated as each target
-> is implemented and verified.
-
-Planned quick start (Phase 1.7):
+Worker placeholder (native):
 
 ```bash
-cp .env.example .env        # fill placeholders locally; never commit .env
-make install                # npm workspaces + uv sync
-make migrate                # alembic upgrade head
-make dev                    # docker compose up (or documented native fallback)
-```
-
-Native fallback (Windows, no Docker):
-
-```powershell
-# API
 cd apps/api
-uv sync
-uv run alembic upgrade head
-uv run uvicorn app.main:app --reload --port 8000
-
-# Web (separate terminal)
-cd apps/web
-npm run dev
+uv run python -m app.workers.runner
 ```
+
+> The worker has no job handlers yet; extraction and outbox processing arrive in later phases.
 
 ## Common commands
 
@@ -178,6 +183,7 @@ not installed.
 | [`docs/api/AUTH.md`](docs/api/AUTH.md) | Authentication, cookies and CSRF |
 | [`docs/api/ORGANIZATIONS.md`](docs/api/ORGANIZATIONS.md) | Organizations, roles and tenant isolation |
 | [`docs/architecture/FRONTEND.md`](docs/architecture/FRONTEND.md) | Next.js structure, auth flow and testing |
+| [`docs/deployment/LOCAL_DEVELOPMENT.md`](docs/deployment/LOCAL_DEVELOPMENT.md) | Compose and native local workflows |
 
 ## Security
 
