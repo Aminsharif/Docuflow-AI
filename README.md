@@ -13,10 +13,10 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 ```
 
 > **Status:** Phase 0 (discovery), Phase 1 (foundation), Phase 2 (document processing) and
-> Phase 3 (validation, review and approval) are complete. Phase 4 (n8n automation) is in progress:
+> Phase 3 (validation, review and approval) are complete. Phase 4 (n8n automation) is complete:
 > encrypted integration configuration, durable outbox dispatch, HMAC-signed deliveries,
 > retry/dead-letter handling, the WF-01 sandbox workflow, authenticated callbacks, execution
-> tracking and manual retry APIs are implemented.
+> tracking, manual retry and the failure scenario suite are implemented.
 > The API skeleton (`apps/api`) runs with health/readiness/version endpoints, PostgreSQL
 > models, Alembic migrations, cookie-session authentication with Argon2id and CSRF, and
 > organizations with server-side role-based access. The web app (`apps/web`) provides
@@ -224,6 +224,7 @@ not installed.
 | [`docs/architecture/INTEGRATIONS.md`](docs/architecture/INTEGRATIONS.md) | Integration secrets, encryption, masking and test connections |
 | [`docs/architecture/WORKFLOWS.md`](docs/architecture/WORKFLOWS.md) | Workflow execution lifecycle and isolation |
 | [`docs/n8n/WF-01-INVOICE-APPROVED.md`](docs/n8n/WF-01-INVOICE-APPROVED.md) | Sandbox workflow signature verification and deduplication |
+| [`docs/testing/FAILURE_SCENARIOS.md`](docs/testing/FAILURE_SCENARIOS.md) | Duplicate, replay, retry and dead-letter scenario coverage |
 | [`docs/deployment/LOCAL_DEVELOPMENT.md`](docs/deployment/LOCAL_DEVELOPMENT.md) | Compose and native local workflows |
 | [`docs/testing/CI.md`](docs/testing/CI.md) | GitHub Actions jobs, contract drift and gaps |
 
