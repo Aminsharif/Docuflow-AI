@@ -111,19 +111,60 @@ is informational, not an error, because foreign-currency invoices are legitimate
 country-specific assumptions: they flag negative tax, tax above the total and unverifiable tax
 when no subtotal exists.
 
+## Persistence and orchestration
+
+`ValidationService` (`apps/api/app/services/validation.py`) bridges the pure engine and PostgreSQL:
+
+1. loads the normalized invoice and its line items;
+2. reads the organization default currency and optional
+   `settings_json.validation_tolerance` (invalid values fall back to `0.01`);
+3. builds bounded duplicate candidates from up to 200 recent invoices in the same organization,
+   excluding the current invoice;
+4. runs the default rule registry;
+5. deletes previous `validation_results` for the document and inserts the new findings in one
+   transaction.
+
+Findings are sorted by severity before the `VALIDATION_MAX_RESULTS` cap (default 500), so the most
+serious results survive truncation. Re-running replaces all rows: there is no history table for
+validation in Release 1.
+
+Extraction runs validation synchronously after the invoice is persisted. If validation storage
+fails, the extraction job retries; a retry detects the existing invoice and completes the missing
+validation instead of extracting again. `POST /documents/{id}/revalidate` performs the same
+replace in a request. Nothing in this path changes the document status, approves, rejects or calls
+an external service.
+
+## API
+
+| Method | Path | Permission |
+|---|---|---|
+| GET | `/documents/{id}/validation` | `documents.read` |
+| POST | `/documents/{id}/revalidate` | `documents.process` |
+
+The response includes `document_id`, `invoice_id`, the invoice `version`, ordered findings,
+severity counts and `has_errors`. A document without an extracted invoice returns
+`409 invoice_not_found`. See [`../api/VALIDATION.md`](../api/VALIDATION.md).
+
 ## Tests
 
 `apps/api/tests/test_validation.py` covers every rule, expected/actual values, field paths,
 tolerance boundaries, error/warning/info ordering, duplicate normalization and bounding,
 deterministic repeat runs, rule versions and single-rule registries.
 
+`apps/api/tests/test_validation_persistence.py` covers clean runs, stored details, line items,
+replacement on re-run, organization-scoped duplicates, organization tolerance and result caps.
+`test_validation_routes.py` covers read/revalidate, permissions, cross-tenant hiding, missing
+invoices and authentication. `test_processing.py` verifies extraction stores findings.
+
 ```bash
 cd apps/api
-uv run pytest tests/test_validation.py
+uv run pytest tests/test_validation.py tests/test_validation_persistence.py \
+  tests/test_validation_routes.py
 ```
 
 ## Not implemented yet
 
-- `validation_results` persistence, ordering/bounds in the API and revalidate endpoint (3.2).
-- Loading candidates from the database (3.2) and organization policy overrides.
-- Review UI presentation and approval blocking rules (3.3–3.5).
+- Organization policy overrides beyond `validation_tolerance`.
+- Validation history and `validated_at` metadata (only current findings are stored).
+- Review UI presentation, edit-triggered revalidation and approval blocking rules (3.3–3.5).
+- Duplicate lookup is bounded to the 200 most recent organization invoices.

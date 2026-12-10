@@ -582,6 +582,129 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "ValidationFindingResponse": {
+        "properties": {
+          "actual": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual"
+          },
+          "details": {
+            "additionalProperties": true,
+            "title": "Details",
+            "type": "object"
+          },
+          "expected": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected"
+          },
+          "field_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field Path"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "rule_code": {
+            "title": "Rule Code",
+            "type": "string"
+          },
+          "rule_version": {
+            "title": "Rule Version",
+            "type": "string"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule_code",
+          "severity",
+          "message",
+          "field_path",
+          "expected",
+          "actual",
+          "rule_version",
+          "details"
+        ],
+        "title": "ValidationFindingResponse",
+        "type": "object"
+      },
+      "ValidationResponse": {
+        "properties": {
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "error_count": {
+            "title": "Error Count",
+            "type": "integer"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationFindingResponse"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "has_errors": {
+            "title": "Has Errors",
+            "type": "boolean"
+          },
+          "info_count": {
+            "title": "Info Count",
+            "type": "integer"
+          },
+          "invoice_id": {
+            "format": "uuid",
+            "title": "Invoice Id",
+            "type": "string"
+          },
+          "invoice_version": {
+            "title": "Invoice Version",
+            "type": "integer"
+          },
+          "warning_count": {
+            "title": "Warning Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "document_id",
+          "invoice_id",
+          "invoice_version",
+          "findings",
+          "error_count",
+          "warning_count",
+          "info_count",
+          "has_errors"
+        ],
+        "title": "ValidationResponse",
+        "type": "object"
+      },
       "VersionResponse": {
         "properties": {
           "environment": {
@@ -954,6 +1077,92 @@
         "summary": "Retry a failed document",
         "tags": [
           "documents"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/revalidate": {
+      "post": {
+        "operationId": "revalidate_api_v1_documents__document_id__revalidate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run deterministic validation again",
+        "tags": [
+          "validation"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/validation": {
+      "get": {
+        "operationId": "get_validation_api_v1_documents__document_id__validation_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get the stored validation findings",
+        "tags": [
+          "validation"
         ]
       }
     },

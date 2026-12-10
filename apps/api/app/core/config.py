@@ -68,6 +68,7 @@ class Settings(BaseSettings):
     job_max_attempts: int = Field(default=5, gt=0, le=20)
     job_retry_base_seconds: int = Field(default=5, gt=0)
     job_retry_max_seconds: int = Field(default=300, gt=0)
+    validation_max_results: int = Field(default=500, ge=50, le=5000)
 
     max_upload_mb: int = Field(default=10, gt=0, le=50)
     max_pages: int = Field(default=25, gt=0, le=100)

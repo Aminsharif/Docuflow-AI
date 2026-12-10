@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -18,7 +19,7 @@ from app.extraction.ocr import OCRResult
 from app.extraction.schemas import InvoiceExtractionV1
 from app.jobs.queue import JobQueue, PermanentJobError
 from app.jobs.registry import JobRegistry
-from app.models import Document, ExtractionRun, Invoice, Job, Organization, User
+from app.models import Document, ExtractionRun, Invoice, Job, Organization, User, ValidationResult
 from app.services.processing import DocumentProcessingService, build_extract_invoice_handler
 from app.storage.local import LocalFilesystemStorage
 
@@ -94,6 +95,13 @@ class FakeProvider:
         if self.calls <= self.failures:
             raise ProviderError("provider_timeout", "The provider timed out.", retryable=True)
         return _extraction()
+
+
+class MismatchProvider(FakeProvider):
+    async def extract(self, text: str, *, page_count: int) -> InvoiceExtractionV1:
+        self.calls += 1
+        self.seen_text = text
+        return _extraction().model_copy(update={"total": Decimal("12.00")})
 
 
 async def _make_document(
@@ -176,6 +184,27 @@ async def test_process_persists_invoice_and_moves_to_review(
     assert invoice is not None
     assert invoice.invoice_number == "DEMO-2001"
     assert invoice.invoice_date == date(2026, 2, 1)
+
+
+async def test_process_persists_validation_findings(
+    db_session: AsyncSession,
+    tmp_path: Path,
+) -> None:
+    storage = LocalFilesystemStorage(tmp_path / "storage")
+    document = await _make_document(db_session, storage)
+
+    await _service(db_session, storage, provider=MismatchProvider()).process(document.id)
+
+    results = list(
+        (
+            await db_session.scalars(
+                select(ValidationResult).where(ValidationResult.document_id == document.id)
+            )
+        ).all()
+    )
+    assert len(results) == 1
+    assert results[0].rule_code == "totals.arithmetic_mismatch"
+    assert results[0].severity == "error"
 
 
 async def test_process_from_uploaded_queues_first(

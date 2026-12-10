@@ -191,6 +191,33 @@ Index: `(organization_id, created_at)`.
 | `unit_price`, `line_total` | NUMERIC(18,4) | Nullable |
 | `created_at`, `updated_at` | timestamptz | UTC |
 
+## Phase 3 tables
+
+### `validation_results`
+
+Added by migration `aa61a7175396` (Phase 3.2). Stores the latest validation run for a document;
+revalidation deletes and replaces these rows.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | UUID | PK |
+| `document_id` | UUID | FK → documents, CASCADE |
+| `invoice_id` | UUID | FK → invoices, CASCADE |
+| `rule_code` | varchar(100) | Stable rule identifier |
+| `severity` | varchar(20) | `info`, `warning`, `error` (CHECK) |
+| `message` | varchar(1000) | Human-readable explanation |
+| `field_path` | varchar(255) | Nullable; invoice or line-item path |
+| `expected`, `actual` | varchar(500) | Nullable; rendered decimal/date values |
+| `details_json` | JSONB | Rule-specific context, default `{}` |
+| `rule_version` | varchar(20) | Rule contract version |
+| `created_at` | timestamptz | UTC |
+
+Index: `(document_id, created_at)` for ordered reads.
+
+`approvals`, `field_changes`, `integrations`, `outbox_events`, `workflow_executions`, `audit_logs`,
+`idempotency_keys` and `demo_sessions` are introduced in Phases 3–4. Money columns will use
+`NUMERIC(18,4)` per ADR-0006.
+
 ## Local setup
 
 The local PostgreSQL 18 instance hosts two dedicated databases:
@@ -220,6 +247,6 @@ uv run alembic revision --autogenerate -m "describe change"
 
 ## Deferred tables
 
-`validation_results`, `approvals`, `field_changes`, `integrations`, `outbox_events`,
-`workflow_executions`, `audit_logs`, `idempotency_keys` and `demo_sessions` are introduced in
-Phases 2–4. Money columns will use `NUMERIC(18,4)` per ADR-0006.
+`approvals`, `field_changes`, `integrations`, `outbox_events`, `workflow_executions`,
+`audit_logs`, `idempotency_keys` and `demo_sessions` are introduced in Phases 3–4. Money columns
+will use `NUMERIC(18,4)` per ADR-0006.

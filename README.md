@@ -14,7 +14,7 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 
 > **Status:** Phase 0 (discovery), Phase 1 (foundation) and Phase 2 (document processing) are
 > complete. Phase 3 (validation, review and approval) is in progress: the deterministic validation
-> rule engine is implemented.
+> engine, persisted findings and validation API are implemented.
 > The API skeleton (`apps/api`) runs with health/readiness/version endpoints, PostgreSQL
 > models, Alembic migrations, cookie-session authentication with Argon2id and CSRF, and
 > organizations with server-side role-based access. The web scaffold (`apps/web`) provides
@@ -22,9 +22,10 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 > `packages/api-client`. A Docker Compose local stack runs PostgreSQL, API, worker and web.
 > A GitHub Actions CI baseline covers backend, frontend and API-contract drift.
 > Uploads are queued, processed by the worker, persisted as normalized invoices and validated by
-> deterministic rules. **Live OpenAI calls have not been made; tests use mocked providers.**
-> Validation results are not persisted yet, and review, approval, audit and automation do not
-> exist. Nothing has been deployed. No accuracy, customer, savings or production claims are made.
+> deterministic rules; findings are stored and exposed through read/revalidate endpoints.
+> **Live OpenAI calls have not been made; tests use mocked providers.**
+> Invoice editing, approval, audit and automation do not exist. Nothing has been deployed. No
+> accuracy, customer, savings or production claims are made.
 
 The product and architecture baseline is [`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md). Discovery
 findings and the phased build plan are in [`docs/REPOSITORY_AUDIT.md`](docs/REPOSITORY_AUDIT.md)
@@ -195,6 +196,7 @@ not installed.
 | [`docs/api/ORGANIZATIONS.md`](docs/api/ORGANIZATIONS.md) | Organizations, roles and tenant isolation |
 | [`docs/api/CLIENT.md`](docs/api/CLIENT.md) | Generated typed client, CSRF and regeneration |
 | [`docs/api/DOCUMENTS.md`](docs/api/DOCUMENTS.md) | Secure invoice upload and file validation |
+| [`docs/api/VALIDATION.md`](docs/api/VALIDATION.md) | Stored validation findings and revalidation |
 | [`docs/architecture/FRONTEND.md`](docs/architecture/FRONTEND.md) | Next.js structure, auth flow and testing |
 | [`docs/architecture/STORAGE.md`](docs/architecture/STORAGE.md) | Object storage adapters, keys and configuration |
 | [`docs/architecture/STATE_MACHINES.md`](docs/architecture/STATE_MACHINES.md) | Document and workflow lifecycle rules |

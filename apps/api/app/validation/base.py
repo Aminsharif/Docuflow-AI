@@ -148,5 +148,12 @@ class ValidationRule(Protocol):
 
 
 def format_decimal(value: Decimal) -> str:
-    """Render a Decimal without exponent notation or added trailing zeros."""
-    return format(value, "f")
+    """Render a Decimal without exponent notation, preserving at least two decimals."""
+    text = format(value, "f")
+    whole, separator, fraction = text.partition(".")
+    if not separator:
+        return f"{whole}.00"
+    trimmed = fraction.rstrip("0")
+    if len(trimmed) < 2:
+        trimmed = trimmed.ljust(2, "0")
+    return f"{whole}.{trimmed}"

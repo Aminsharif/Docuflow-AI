@@ -174,6 +174,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/{document_id}/revalidate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run deterministic validation again */
+        post: operations["revalidate_api_v1_documents__document_id__revalidate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/validation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the stored validation findings */
+        get: operations["get_validation_api_v1_documents__document_id__validation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -602,6 +636,52 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** ValidationFindingResponse */
+        ValidationFindingResponse: {
+            /** Actual */
+            actual: string | null;
+            /** Details */
+            details: {
+                [key: string]: unknown;
+            };
+            /** Expected */
+            expected: string | null;
+            /** Field Path */
+            field_path: string | null;
+            /** Message */
+            message: string;
+            /** Rule Code */
+            rule_code: string;
+            /** Rule Version */
+            rule_version: string;
+            /** Severity */
+            severity: string;
+        };
+        /** ValidationResponse */
+        ValidationResponse: {
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Error Count */
+            error_count: number;
+            /** Findings */
+            findings: components["schemas"]["ValidationFindingResponse"][];
+            /** Has Errors */
+            has_errors: boolean;
+            /** Info Count */
+            info_count: number;
+            /**
+             * Invoice Id
+             * Format: uuid
+             */
+            invoice_id: string;
+            /** Invoice Version */
+            invoice_version: number;
+            /** Warning Count */
+            warning_count: number;
+        };
         /** VersionResponse */
         VersionResponse: {
             /** Environment */
@@ -884,6 +964,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revalidate_api_v1_documents__document_id__revalidate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_validation_api_v1_documents__document_id__validation_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationResponse"];
                 };
             };
             /** @description Validation Error */

@@ -28,6 +28,7 @@ from app.jobs.queue import PermanentJobError
 from app.jobs.registry import JobHandler
 from app.models import Document, ExtractionRun, Job
 from app.services.extraction_persistence import ExtractionPersistenceService
+from app.services.validation import ValidationService
 from app.storage.base import ObjectStorage, StorageError, StorageNotFound
 from app.storage.factory import create_storage
 
@@ -66,6 +67,7 @@ class DocumentProcessingService:
         self._provider_name = provider_name
         self._model = model
         self._persistence = ExtractionPersistenceService(session)
+        self._validation = ValidationService(session, settings)
 
     async def process(self, document_id: uuid.UUID) -> None:
         document = await self._db.get(Document, document_id)
@@ -77,6 +79,7 @@ class DocumentProcessingService:
 
         await self._begin(document)
         run: ExtractionRun | None = None
+        run_completed = False
         try:
             data = await self._storage.get(document.storage_key)
             text, page_count = await self._extract_text(document, data)
@@ -103,14 +106,16 @@ class DocumentProcessingService:
                 page_count=page_count,
             )
             self._advance(document, DocumentStatus.REVIEW_REQUIRED)
-            await self._persistence.complete_run(run, extraction)
+            invoice = await self._persistence.complete_run(run, extraction)
+            run_completed = True
+            await self._validation.store_for_invoice(invoice)
             logger.info(
                 "document_processed",
                 extra={"document_id": str(document.id)},
             )
         except Exception as exc:
             code, message, retryable = self._classify(exc)
-            if run is not None:
+            if run is not None and not run_completed:
                 try:
                     await self._persistence.fail_run(run, code=code, message=message)
                 except Exception:
@@ -141,6 +146,10 @@ class DocumentProcessingService:
                 await self._db.commit()
             except InvalidDocumentTransition:
                 await self._db.rollback()
+            await self._validation.ensure_for_invoice(invoice)
+            return True
+        if document.status == DocumentStatus.REVIEW_REQUIRED.value:
+            await self._validation.ensure_for_invoice(invoice)
             return True
         return document.status in {state.value for state in _TERMINAL_OR_REVIEW_STATES}
 

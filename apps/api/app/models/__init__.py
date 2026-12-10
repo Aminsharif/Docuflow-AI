@@ -8,6 +8,7 @@ from app.models.membership import OrganizationMember
 from app.models.organization import Organization
 from app.models.user import User
 from app.models.user_session import UserSession
+from app.models.validation import ValidationResult
 
 __all__ = [
     "Document",
@@ -20,4 +21,5 @@ __all__ = [
     "OrganizationMember",
     "User",
     "UserSession",
+    "ValidationResult",
 ]
