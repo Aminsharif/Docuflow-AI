@@ -60,6 +60,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         limit=resolved.registration_rate_limit_attempts,
         window_seconds=resolved.registration_rate_limit_window_seconds,
     )
+    app.state.upload_rate_limiter = SlidingWindowRateLimiter(
+        limit=resolved.upload_rate_limit_attempts,
+        window_seconds=resolved.upload_rate_limit_window_seconds,
+    )
     app.add_middleware(RequestContextMiddleware)
     register_exception_handlers(app)
     app.include_router(api_router, prefix="/api/v1")

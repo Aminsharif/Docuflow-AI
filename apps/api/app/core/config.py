@@ -60,6 +60,11 @@ class Settings(BaseSettings):
     login_rate_limit_window_seconds: int = Field(default=300, gt=0)
     registration_rate_limit_attempts: int = Field(default=5, gt=0)
     registration_rate_limit_window_seconds: int = Field(default=3600, gt=0)
+    upload_rate_limit_attempts: int = Field(default=30, gt=0)
+    upload_rate_limit_window_seconds: int = Field(default=300, gt=0)
+
+    max_upload_mb: int = Field(default=10, gt=0, le=50)
+    max_pages: int = Field(default=25, gt=0, le=100)
 
     @property
     def is_production(self) -> bool:

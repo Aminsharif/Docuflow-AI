@@ -11,6 +11,7 @@ class Permission(StrEnum):
     ORGANIZATION_MANAGE = "organization.manage"
     MEMBERS_READ = "members.read"
     MEMBERS_MANAGE = "members.manage"
+    DOCUMENTS_UPLOAD = "documents.upload"
 
 
 _ALL_ORGANIZATION_PERMISSIONS = frozenset(
@@ -19,14 +20,27 @@ _ALL_ORGANIZATION_PERMISSIONS = frozenset(
         Permission.ORGANIZATION_MANAGE,
         Permission.MEMBERS_READ,
         Permission.MEMBERS_MANAGE,
+        Permission.DOCUMENTS_UPLOAD,
     }
 )
 
 ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
     "owner": _ALL_ORGANIZATION_PERMISSIONS,
     "admin": _ALL_ORGANIZATION_PERMISSIONS,
-    "reviewer": frozenset({Permission.ORGANIZATION_READ, Permission.MEMBERS_READ}),
-    "approver": frozenset({Permission.ORGANIZATION_READ, Permission.MEMBERS_READ}),
+    "reviewer": frozenset(
+        {
+            Permission.ORGANIZATION_READ,
+            Permission.MEMBERS_READ,
+            Permission.DOCUMENTS_UPLOAD,
+        }
+    ),
+    "approver": frozenset(
+        {
+            Permission.ORGANIZATION_READ,
+            Permission.MEMBERS_READ,
+            Permission.DOCUMENTS_UPLOAD,
+        }
+    ),
     "viewer": frozenset({Permission.ORGANIZATION_READ, Permission.MEMBERS_READ}),
 }
 

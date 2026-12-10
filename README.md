@@ -13,16 +13,16 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 ```
 
 > **Status:** Phase 0 (discovery) and Phase 1 (foundation) are complete. Phase 2 (document
-> processing) is in progress; task 2.1 adds the private object-storage abstraction
-> (local filesystem + R2).
+> processing) is in progress: private storage and secure invoice upload are implemented.
 > The API skeleton (`apps/api`) runs with health/readiness/version endpoints, PostgreSQL
 > models, an initial Alembic migration, cookie-session authentication with Argon2id and CSRF,
 > and organizations with server-side role-based access. The web scaffold (`apps/web`) provides
 > login/registration, an organization switcher and a dashboard, using the generated
 > `packages/api-client`. A Docker Compose local stack runs PostgreSQL, API, worker and web.
 > A GitHub Actions CI baseline covers backend, frontend and API-contract drift.
-> **There is no invoice-processing functionality yet**, the worker is a placeholder, and nothing
-> has been deployed. No accuracy, customer, savings or production claims are made.
+> **AI extraction, validation, review and automation do not exist yet**, the worker is a
+> placeholder, and nothing has been deployed. No accuracy, customer, savings or production
+> claims are made.
 
 The product and architecture baseline is [`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md). Discovery
 findings and the phased build plan are in [`docs/REPOSITORY_AUDIT.md`](docs/REPOSITORY_AUDIT.md)
@@ -189,6 +189,7 @@ not installed.
 | [`docs/api/AUTH.md`](docs/api/AUTH.md) | Authentication, cookies and CSRF |
 | [`docs/api/ORGANIZATIONS.md`](docs/api/ORGANIZATIONS.md) | Organizations, roles and tenant isolation |
 | [`docs/api/CLIENT.md`](docs/api/CLIENT.md) | Generated typed client, CSRF and regeneration |
+| [`docs/api/DOCUMENTS.md`](docs/api/DOCUMENTS.md) | Secure invoice upload and file validation |
 | [`docs/architecture/FRONTEND.md`](docs/architecture/FRONTEND.md) | Next.js structure, auth flow and testing |
 | [`docs/architecture/STORAGE.md`](docs/architecture/STORAGE.md) | Object storage adapters, keys and configuration |
 | [`docs/deployment/LOCAL_DEVELOPMENT.md`](docs/deployment/LOCAL_DEVELOPMENT.md) | Compose and native local workflows |

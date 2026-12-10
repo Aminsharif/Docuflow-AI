@@ -93,6 +93,32 @@ Raw session tokens are never stored.
 
 Index: `(organization_id, email)` for pending-invitation lookups.
 
+## Phase 2 tables
+
+### `documents`
+
+Added by migration `cdaa30965662` (Phase 2.2).
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | UUID | PK |
+| `organization_id` | UUID | FK → organizations, ON DELETE CASCADE |
+| `uploaded_by` | UUID | FK → users, ON DELETE SET NULL, nullable |
+| `storage_key` | varchar(255) | Unique random object key; never exposed by the API |
+| `filename` | varchar(255) | Sanitized original filename for display |
+| `mime_type` | varchar(100) | Detected type (PDF/JPEG/PNG) |
+| `size_bytes` | bigint | CHECK > 0 |
+| `checksum` | varchar(64) | SHA-256 hex |
+| `page_count` | integer | CHECK > 0; images count as 1 |
+| `status` | varchar(32) | Lifecycle value; default `uploaded` |
+| `version` | integer | Optimistic concurrency, default 1 |
+| `created_at`, `updated_at` | timestamptz | UTC |
+
+Checks: allowed document statuses (including future states), positive size and page count.
+
+Indexes: `(organization_id, created_at)` for lists and `(organization_id, checksum)` for future
+duplicate-candidate detection.
+
 ## Local setup
 
 The local PostgreSQL 18 instance hosts two dedicated databases:
@@ -122,7 +148,7 @@ uv run alembic revision --autogenerate -m "describe change"
 
 ## Deferred tables
 
-`documents`, `extraction_runs`, `invoices`, `invoice_items`, `validation_results`,
+`extraction_runs`, `invoices`, `invoice_items`, `validation_results`,
 `approvals`, `field_changes`, `integrations`, `outbox_events`, `workflow_executions`,
 `audit_logs`, `jobs`, `idempotency_keys` and `demo_sessions` are introduced in Phases 2–4.
 Money columns will use `NUMERIC(18,4)` per ADR-0006.

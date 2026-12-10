@@ -370,5 +370,6 @@ task 1.3 needs a PostgreSQL role able to create `docuflow_dev` and `docuflow_tes
 | 2026-12-09 | 1.8 Typed API client | Complete | OpenAPI export script, committed schema snapshot, `openapi-typescript` generated types, curated `@docuflow/api-client` (CSRF/errors), web migrated to the package, 6 client tests + 8 web tests |
 | 2026-12-10 | 1.9 CI baseline | Complete | GitHub Actions: backend (Postgres 18 service, Ruff, mypy, Pytest, Alembic check), frontend (lint, typecheck, tests, build), OpenAPI/client drift check; workflow validated locally but not yet run on GitHub |
 | 2026-12-10 | 2.1 Object storage abstraction | Complete | Async `ObjectStorage` contract, atomic local adapter, R2/S3 adapter with presigning, safe random keys, production R2 requirement, 24 storage/config tests (75 backend total) |
-| — | 2.2 Secure upload endpoint | Next | Extension/MIME/magic-byte validation, size/page limits, checksum, private storage, rate limits |
+| 2026-12-10 | 2.2 Secure upload endpoint | Complete | Org-scoped upload with `documents.upload` RBAC, extension/MIME/magic-byte validation, 10 MB/25-page limits, SHA-256, private random keys, upload rate limits, `documents` migration, 13 upload tests (88 backend total) |
+| — | 2.3 Document lifecycle and reads | Next | Model/migration already delivered; add legal transitions, list/detail endpoints, pagination, download authorization |
 

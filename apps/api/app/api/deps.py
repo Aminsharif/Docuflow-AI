@@ -163,3 +163,7 @@ OrgMembersRead = Annotated[
     OrganizationContext,
     Depends(require_org_permission(Permission.MEMBERS_READ)),
 ]
+OrgDocumentsUpload = Annotated[
+    OrganizationContext,
+    Depends(require_org_permission(Permission.DOCUMENTS_UPLOAD)),
+]

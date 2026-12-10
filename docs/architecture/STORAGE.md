@@ -1,7 +1,7 @@
 # Object Storage
 
-Phase 2.1 introduces one async storage contract with two adapters. Documents are never stored in
-PostgreSQL; only metadata and random object keys are.
+Phase 2.1 introduced the storage contract; Phase 2.2 uses it for secure invoice upload. Documents
+are never stored in PostgreSQL; only metadata and random object keys are.
 
 ## Interface
 
@@ -83,7 +83,6 @@ API or written to logs.
 
 ## Not implemented yet
 
-- Upload validation (extension/MIME/magic bytes), size/page limits and checksums (task 2.2).
-- Authorization before presigning (task 2.2), download endpoints and short-lived local streaming.
+- Authorization-gated download URLs and local streaming endpoints.
 - Malware scanning, object lifecycle rules and retention deletion (Phase 5/6).
 - R2 integration tests against a real bucket; no credentials are configured in this environment.
