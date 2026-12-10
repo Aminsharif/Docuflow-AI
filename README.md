@@ -25,10 +25,11 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 > deterministic rules; findings are stored and exposed through read/revalidate endpoints.
 > Reviewers can read and edit invoices with optimistic concurrency, line-item replacement and
 > field-change history. Approved review actions are role-gated: reviewers submit, approvers decide,
-> viewers are read-only.
+> viewers are read-only; decisions store an actor/comment/invoice-version snapshot and support
+> idempotent retries.
 > **Live OpenAI calls have not been made; tests use mocked providers.**
-> Approval records, audit and automation do not exist yet. Nothing has been deployed. No accuracy,
-> customer, savings or production claims are made.
+> Audit logs, outbox automation and customer workflows do not exist yet. Nothing has been deployed.
+> No accuracy, customer, savings or production claims are made.
 
 The product and architecture baseline is [`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md). Discovery
 findings and the phased build plan are in [`docs/REPOSITORY_AUDIT.md`](docs/REPOSITORY_AUDIT.md)

@@ -48,6 +48,10 @@ Rules:
   `pending_approval -> approved` (decide permission) and
   `review_required`/`pending_approval -> rejected` (decide permission). Reviewers submit;
   Approvers/Owner/Admin decide. Each action checks the expected document version.
+- Approve and reject write an `approvals` row with the actor, decision, comment and the
+  `invoice_version` seen at decision time. Submit does not.
+- Review actions accept an organization-scoped `Idempotency-Key`; replay returns the stored
+  response for 24 hours without a second transition.
 - No generic status endpoint exists; every transition has a dedicated action with its own
   permission and legal source states.
 

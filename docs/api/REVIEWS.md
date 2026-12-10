@@ -12,15 +12,49 @@ validation findings.
 | POST | `/api/v1/documents/{id}/approve` | `documents.decide` | `pending_approval` |
 | POST | `/api/v1/documents/{id}/reject` | `documents.decide` | `review_required`, `pending_approval` |
 
-Body:
+Body for submit:
 
 ```json
 { "version": 2 }
 ```
 
+Body for approve/reject:
+
+```json
+{ "version": 2, "comment": "Checked against the source PDF" }
+```
+
 `version` is the current `documents.version`; it is required for optimistic concurrency. CSRF is
 required for all three endpoints. The response is the standard document object with the new
 `status` and incremented `version`.
+
+## Approval records
+
+Approve and reject store an immutable `approvals` row in the same transaction as the document
+status change:
+
+- `decision` (`approved` or `rejected`);
+- `invoice_version` — the normalized invoice version seen by the approver;
+- `actor_user_id` — the deciding user;
+- optional `comment` (max 2000 characters);
+- timestamp.
+
+Submit does not create an approval row. A decision requires an extracted invoice; otherwise the
+API returns `409 invoice_not_found`. Comments are not accepted on submit.
+
+## Idempotency
+
+Clients may send an `Idempotency-Key` header (max 200 characters) with submit, approve or reject.
+Keys are scoped by organization and expire after 24 hours.
+
+- Replaying the same key and operation returns the stored response without another transition or
+  approval row.
+- Reusing a key for a different operation returns `409 idempotency_conflict`.
+- After expiry the key can be used again; the normal state/version rules then apply.
+- Requests without the header are not deduplicated.
+
+Two concurrent decisions are still guarded by the document row lock and version check; the second
+request cannot apply a second decision.
 
 ## Roles
 
@@ -57,6 +91,9 @@ review_required --submit--> pending_approval --approve--> approved
 |---|---|---|
 | `version_conflict` | 409 | `version` does not match the current document |
 | `invalid_transition` | 409 | Action is not legal from the current state |
+| `invoice_not_found` | 409 | Approve/reject attempted without an extracted invoice |
+| `idempotency_conflict` | 409 | Key was already used for a different action |
+| `invalid_idempotency_key` | 400 | Key longer than 200 characters |
 | `forbidden` | 403 | Role lacks submit/decide permission |
 | `not_found` | 404 | Unknown document or no organization membership |
 | `unauthenticated` | 401 | Missing or expired session |
@@ -75,9 +112,8 @@ review_required --submit--> pending_approval --approve--> approved
 
 ## Not implemented yet
 
-- Approval records, decision actors/comments and invoice version snapshots (task 3.5).
-- Idempotency keys for decision retries (task 3.5).
 - Audit log and atomic outbox event (task 3.6).
 - Assignment of specific reviewers/approvers and an approvals queue UI (tasks 3.7–3.8).
 - Blocking approval on validation errors; findings currently inform the reviewer but do not gate
   the decision.
+- A read API for approval history (the activity UI arrives later).

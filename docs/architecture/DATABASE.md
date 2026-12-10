@@ -230,9 +230,41 @@ Added by migration `ac58c178059b` (Phase 3.3). One row per material invoice edit
 
 Index: `(document_id, created_at)`.
 
-`approvals`, `integrations`, `outbox_events`, `workflow_executions`, `audit_logs`,
-`idempotency_keys` and `demo_sessions` are introduced in Phases 3–4. Money columns will use
-`NUMERIC(18,4)` per ADR-0006.
+### `approvals`
+
+Added by migration `8390138f09c6` (Phase 3.5). One row per approve/reject decision.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | UUID | PK |
+| `document_id` | UUID | FK → documents, CASCADE |
+| `invoice_version` | integer | Snapshot of the invoice version at decision time; CHECK ≥ 1 |
+| `decision` | varchar(20) | `approved`, `rejected` (CHECK) |
+| `actor_user_id` | UUID | FK → users, SET NULL |
+| `comment` | varchar(2000) | Optional decision comment |
+| `created_at` | timestamptz | UTC |
+
+Index: `(document_id, created_at)`.
+
+### `idempotency_keys`
+
+Added by migration `8390138f09c6` (Phase 3.5). Scoped replay records for review actions.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | UUID | PK |
+| `organization_id` | UUID | FK → organizations, CASCADE |
+| `key` | varchar(200) | Client `Idempotency-Key` |
+| `operation` | varchar(100) | e.g. `documents.approve` |
+| `response_reference` | varchar(255) | `document:{id}` |
+| `response_json` | JSONB | Stored response body for exact replay |
+| `expires_at` | timestamptz | 24-hour replay window |
+| `created_at` | timestamptz | UTC |
+
+Unique: `(organization_id, key)`. Index: `(expires_at)`.
+
+`integrations`, `outbox_events`, `workflow_executions`, `audit_logs` and `demo_sessions` are
+introduced in Phases 3–4. Money columns will use `NUMERIC(18,4)` per ADR-0006.
 
 ## Local setup
 
@@ -263,6 +295,5 @@ uv run alembic revision --autogenerate -m "describe change"
 
 ## Deferred tables
 
-`approvals`, `integrations`, `outbox_events`, `workflow_executions`, `audit_logs`,
-`idempotency_keys` and `demo_sessions` are introduced in Phases 3-4. Money columns
-will use `NUMERIC(18,4)` per ADR-0006.
+`integrations`, `outbox_events`, `workflow_executions`, `audit_logs` and `demo_sessions` are
+introduced in Phases 3–4. Money columns will use `NUMERIC(18,4)` per ADR-0006.

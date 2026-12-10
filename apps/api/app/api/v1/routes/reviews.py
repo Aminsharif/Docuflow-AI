@@ -1,13 +1,17 @@
 """Submit, approve and reject routes."""
 
-from fastapi import APIRouter
+from typing import Annotated
+
+from fastapi import APIRouter, Header
 
 from app.api.deps import DbSession, DocumentDecide, DocumentSubmit
 from app.schemas.documents import DocumentResponse
-from app.schemas.reviews import DocumentTransitionRequest
+from app.schemas.reviews import DecisionRequest, DocumentTransitionRequest
 from app.services.reviews import DocumentReviewService
 
 router = APIRouter(tags=["reviews"])
+
+IdempotencyHeader = Annotated[str | None, Header(alias="Idempotency-Key")]
 
 
 @router.post(
@@ -19,13 +23,16 @@ async def submit_for_approval(
     context: DocumentSubmit,
     session: DbSession,
     payload: DocumentTransitionRequest,
+    idempotency_key: IdempotencyHeader = None,
 ) -> DocumentResponse:
-    document = await DocumentReviewService(session).submit_for_approval(
+    return await DocumentReviewService(session).submit_for_approval(
         context.document.id,
+        actor=context.user,
+        organization_id=context.organization.id,
         actor_role=context.membership.role,
         expected_version=payload.version,
+        idempotency_key=idempotency_key,
     )
-    return DocumentResponse.model_validate(document)
 
 
 @router.post(
@@ -36,14 +43,18 @@ async def submit_for_approval(
 async def approve_document(
     context: DocumentDecide,
     session: DbSession,
-    payload: DocumentTransitionRequest,
+    payload: DecisionRequest,
+    idempotency_key: IdempotencyHeader = None,
 ) -> DocumentResponse:
-    document = await DocumentReviewService(session).approve(
+    return await DocumentReviewService(session).approve(
         context.document.id,
+        actor=context.user,
+        organization_id=context.organization.id,
         actor_role=context.membership.role,
         expected_version=payload.version,
+        comment=payload.comment,
+        idempotency_key=idempotency_key,
     )
-    return DocumentResponse.model_validate(document)
 
 
 @router.post(
@@ -54,11 +65,15 @@ async def approve_document(
 async def reject_document(
     context: DocumentDecide,
     session: DbSession,
-    payload: DocumentTransitionRequest,
+    payload: DecisionRequest,
+    idempotency_key: IdempotencyHeader = None,
 ) -> DocumentResponse:
-    document = await DocumentReviewService(session).reject(
+    return await DocumentReviewService(session).reject(
         context.document.id,
+        actor=context.user,
+        organization_id=context.organization.id,
         actor_role=context.membership.role,
         expected_version=payload.version,
+        comment=payload.comment,
+        idempotency_key=idempotency_key,
     )
-    return DocumentResponse.model_validate(document)

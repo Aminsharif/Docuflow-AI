@@ -1,7 +1,9 @@
 """ORM models. Importing this package registers all tables on Base.metadata."""
 
+from app.models.approval import Approval
 from app.models.document import Document
 from app.models.field_change import FieldChange
+from app.models.idempotency import IdempotencyKey
 from app.models.invitation import Invitation
 from app.models.invoice import ExtractionRun, Invoice, InvoiceItem
 from app.models.job import Job
@@ -12,9 +14,11 @@ from app.models.user_session import UserSession
 from app.models.validation import ValidationResult
 
 __all__ = [
+    "Approval",
     "Document",
     "ExtractionRun",
     "FieldChange",
+    "IdempotencyKey",
     "Invitation",
     "Invoice",
     "InvoiceItem",

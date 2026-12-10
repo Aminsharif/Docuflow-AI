@@ -474,6 +474,13 @@ export interface components {
             /** Csrf Token */
             csrf_token: string;
         };
+        /** DecisionRequest */
+        DecisionRequest: {
+            /** Comment */
+            comment?: string | null;
+            /** Version */
+            version: number;
+        };
         /** DocumentListResponse */
         DocumentListResponse: {
             /** Items */
@@ -1062,7 +1069,9 @@ export interface operations {
     approve_document_api_v1_documents__document_id__approve_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
             path: {
                 document_id: string;
             };
@@ -1070,7 +1079,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DocumentTransitionRequest"];
+                "application/json": components["schemas"]["DecisionRequest"];
             };
         };
         responses: {
@@ -1256,7 +1265,9 @@ export interface operations {
     reject_document_api_v1_documents__document_id__reject_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
             path: {
                 document_id: string;
             };
@@ -1264,7 +1275,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DocumentTransitionRequest"];
+                "application/json": components["schemas"]["DecisionRequest"];
             };
         };
         responses: {
@@ -1353,7 +1364,9 @@ export interface operations {
     submit_for_approval_api_v1_documents__document_id__submit_for_approval_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
             path: {
                 document_id: string;
             };
