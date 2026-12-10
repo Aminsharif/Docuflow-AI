@@ -72,10 +72,19 @@ The verified event produces a sanitized sandbox result:
 }
 ```
 
-It posts this JSON to `DOCUFLOW_CALLBACK_URL` with
-`X-DocuFlow-Callback-Token: DOCUFLOW_CALLBACK_TOKEN`. The callback endpoint and execution state
-machine are task 4.5; until that exists, keep the HTTP node disabled or expect a failed execution.
-The callback payload never contains the original file, signing secret or raw AI output.
+It posts this JSON to `DOCUFLOW_CALLBACK_URL` with the same `DOCUFLOW_WEBHOOK_SECRET` used for
+verification:
+
+```text
+X-DocuFlow-Callback-Timestamp: <unix seconds>
+X-DocuFlow-Callback-Signature: v1=<hex HMAC-SHA256("v1.<timestamp>.<raw_body")>
+```
+
+The callback endpoint is
+`POST /api/v1/automation/callbacks/n8n`. It is authenticated independently of browser sessions
+and CSRF and updates only the workflow execution record. It cannot change invoice approval state.
+The callback payload includes `execution_id`, `event_id` and `integration_id` from the signed
+envelope data.
 
 ## Responses
 
@@ -106,7 +115,6 @@ No live n8n instance is required for these tests.
 
 ## Not implemented yet
 
-- Authenticated callback endpoint and execution state (task 4.5).
 - Distributed replay protection (database/Redis).
 - Real demo spreadsheet integration; the callback is the sandbox result.
 - Secret rotation overlap handling.

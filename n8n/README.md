@@ -19,9 +19,8 @@ automatically, and they must never perform real email, payment, accounting or cu
 
 | Variable | Purpose |
 |---|---|
-| `DOCUFLOW_WEBHOOK_SECRET` | Must equal the integration signing secret |
-| `DOCUFLOW_CALLBACK_URL` | DocuFlow callback endpoint (task 4.5) |
-| `DOCUFLOW_CALLBACK_TOKEN` | Callback bearer token (task 4.5) |
+| `DOCUFLOW_WEBHOOK_SECRET` | Must equal the integration signing secret; used for both event verification and callback signing |
+| `DOCUFLOW_CALLBACK_URL` | DocuFlow callback endpoint, e.g. `https://api.example.com/api/v1/automation/callbacks/n8n` |
 
 The Code node needs:
 

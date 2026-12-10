@@ -100,14 +100,21 @@ async function runMark(verifyOutput, staticData) {
   );
 }
 
-test("accepts a valid signed event and builds a sandbox callback", async () => {
+test("accepts a valid signed event and builds a signed sandbox callback", async () => {
   const [result] = await runVerify(signedRequest(envelope()));
 
   assert.equal(result.json.process, true);
   assert.equal(result.json.event_id, envelope().event_id);
-  assert.equal(result.json.callback.sandbox, true);
-  assert.equal(result.json.callback.status, "succeeded");
-  assert.equal(result.json.callback.summary.total, "105.00");
+  const callback = JSON.parse(result.json.callback_body);
+  assert.equal(callback.status, "succeeded");
+  assert.equal(callback.event_id, envelope().event_id);
+  assert.equal(callback.summary.total, "105.00");
+  const expected = crypto
+    .createHmac("sha256", SECRET)
+    .update(`v1.${result.json.callback_timestamp}.`)
+    .update(result.json.callback_body)
+    .digest("hex");
+  assert.equal(result.json.callback_signature, expected);
 });
 
 test("rejects an invalid signature", async () => {

@@ -326,8 +326,27 @@ with encrypted secrets.
 
 Unique: `(organization_id, name)`.
 
-`workflow_executions` and `demo_sessions` are introduced later in Phases 4–5. Money columns will
-use `NUMERIC(18,4)` per ADR-0006.
+### `workflow_executions`
+
+Added by migration `ac988b884443` (Phase 4.5). One row per outbox event, tracking delivery and
+callback state.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | UUID | PK |
+| `organization_id` | UUID | FK → organizations, CASCADE |
+| `outbox_event_id` | UUID | FK → outbox_events, CASCADE, **UNIQUE** |
+| `integration_id` | UUID | FK → integrations, SET NULL |
+| `external_execution_id` | varchar(255) | n8n execution reference |
+| `status` | varchar(30) | pending/dispatched/running/succeeded/failed/timed_out/retry_scheduled (CHECK) |
+| `attempt` | integer | CHECK ≥ 1; mirrors outbox attempt |
+| `response_summary` | JSONB | Allowlisted, sanitized callback/dispatch summary |
+| `started_at`, `finished_at` | timestamptz | Delivery/callback timing |
+| `created_at`, `updated_at` | timestamptz | UTC |
+
+Indexes: `(organization_id, created_at)`, `(status)`.
+
+`demo_sessions` is introduced in Phase 5. Money columns will use `NUMERIC(18,4)` per ADR-0006.
 
 ## Local setup
 
@@ -358,5 +377,4 @@ uv run alembic revision --autogenerate -m "describe change"
 
 ## Deferred tables
 
-`workflow_executions` and `demo_sessions` are introduced in Phases 4–5. Money columns will use
-`NUMERIC(18,4)` per ADR-0006.
+`demo_sessions` is introduced in Phase 5. Money columns will use `NUMERIC(18,4)` per ADR-0006.

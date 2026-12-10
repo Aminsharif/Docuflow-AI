@@ -15,6 +15,7 @@ from app.models.outbox import OutboxEvent
 from app.models.user import User
 from app.models.user_session import UserSession
 from app.models.validation import ValidationResult
+from app.models.workflow import WorkflowExecution
 
 __all__ = [
     "Approval",
@@ -34,4 +35,5 @@ __all__ = [
     "User",
     "UserSession",
     "ValidationResult",
+    "WorkflowExecution",
 ]

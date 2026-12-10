@@ -1891,6 +1891,30 @@
         ],
         "title": "VersionResponse",
         "type": "object"
+      },
+      "WorkflowCallbackResponse": {
+        "properties": {
+          "execution_id": {
+            "format": "uuid",
+            "title": "Execution Id",
+            "type": "string"
+          },
+          "ok": {
+            "default": true,
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "execution_id",
+          "status"
+        ],
+        "title": "WorkflowCallbackResponse",
+        "type": "object"
       }
     }
   },
@@ -2028,6 +2052,27 @@
         "summary": "Register an account",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/automation/callbacks/n8n": {
+      "post": {
+        "operationId": "n8n_callback_api_v1_automation_callbacks_n8n_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowCallbackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Receive an authenticated n8n workflow callback",
+        "tags": [
+          "automation-callbacks"
         ]
       }
     },

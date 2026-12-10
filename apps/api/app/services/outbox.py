@@ -22,9 +22,10 @@ from app.domain.outbox import (
     OUTBOX_FAILED,
     OUTBOX_PENDING,
 )
+from app.domain.workflows import TERMINAL_WORKFLOW_STATUSES
 from app.integrations.crypto import IntegrationCrypto, IntegrationCryptoError
 from app.jobs.queue import compute_retry_delay
-from app.models import Integration, OutboxEvent
+from app.models import Integration, OutboxEvent, WorkflowExecution
 from app.validation import format_decimal
 
 logger = logging.getLogger(__name__)
@@ -45,6 +46,8 @@ _ALLOWED_DATA = frozenset(
         "total",
         "invoice_date",
         "due_date",
+        "execution_id",
+        "integration_id",
     }
 )
 
@@ -154,6 +157,14 @@ class OutboxDispatcher:
                 .limit(1)
             )
             if integration is None:
+                await self._record_execution(
+                    session,
+                    stored,
+                    None,
+                    status="failed",
+                    now=now,
+                    summary={"error": "No active n8n integration is configured."},
+                )
                 await self._finish(
                     session,
                     stored,
@@ -171,6 +182,14 @@ class OutboxDispatcher:
                 if not isinstance(signing_secret, str) or not signing_secret:
                     raise IntegrationCryptoError("Missing signing secret.")
             except IntegrationCryptoError:
+                await self._record_execution(
+                    session,
+                    stored,
+                    integration.id,
+                    status="failed",
+                    now=now,
+                    summary={"error": "The integration configuration is unavailable."},
+                )
                 await self._finish(
                     session,
                     stored,
@@ -179,7 +198,20 @@ class OutboxDispatcher:
                 )
                 return
 
-            envelope = build_envelope(stored)
+            execution = await self._record_execution(
+                session,
+                stored,
+                integration.id,
+                status="dispatched",
+                now=now,
+            )
+            envelope = build_envelope(
+                stored,
+                extra_data={
+                    "execution_id": str(execution.id),
+                    "integration_id": str(integration.id),
+                },
+            )
             body = json.dumps(
                 envelope,
                 separators=(",", ":"),
@@ -212,10 +244,19 @@ class OutboxDispatcher:
                     stored,
                     now=now,
                     error="The integration endpoint could not be reached.",
+                    integration_id=integration.id,
                 )
                 return
 
             if 200 <= response.status_code < 300:
+                await self._record_execution(
+                    session,
+                    stored,
+                    integration.id,
+                    status="running",
+                    now=now,
+                    summary={"dispatch": "accepted"},
+                )
                 await self._finish(session, stored, status=OUTBOX_DISPATCHED, error=None)
             elif _is_retryable(response.status_code):
                 await self._retry_or_dead_letter(
@@ -223,8 +264,17 @@ class OutboxDispatcher:
                     stored,
                     now=now,
                     error=f"Endpoint returned HTTP {response.status_code}.",
+                    integration_id=integration.id,
                 )
             else:
+                await self._record_execution(
+                    session,
+                    stored,
+                    integration.id,
+                    status="failed",
+                    now=now,
+                    summary={"error": f"Endpoint returned HTTP {response.status_code}."},
+                )
                 await self._finish(
                     session,
                     stored,
@@ -239,13 +289,23 @@ class OutboxDispatcher:
         *,
         now: datetime,
         error: str,
+        integration_id: uuid.UUID | None,
     ) -> None:
         if event.attempts >= self._settings.outbox_max_attempts:
+            message = f"Retries exhausted: {error}"
+            await self._record_execution(
+                session,
+                event,
+                integration_id,
+                status="failed",
+                now=now,
+                summary={"error": message},
+            )
             await self._finish(
                 session,
                 event,
                 status=OUTBOX_DEAD_LETTER,
-                error=f"Retries exhausted: {error}",
+                error=message,
             )
             return
         delay = compute_retry_delay(
@@ -254,12 +314,58 @@ class OutboxDispatcher:
             max_seconds=self._settings.outbox_retry_max_seconds,
         )
         event.available_at = now + timedelta(seconds=delay)
+        await self._record_execution(
+            session,
+            event,
+            integration_id,
+            status="retry_scheduled",
+            now=now,
+            summary={"error": error},
+        )
         await self._finish(
             session,
             event,
             status=OUTBOX_PENDING,
             error=error,
         )
+
+    async def _record_execution(
+        self,
+        session: AsyncSession,
+        event: OutboxEvent,
+        integration_id: uuid.UUID | None,
+        *,
+        status: str,
+        now: datetime,
+        summary: dict[str, Any] | None = None,
+    ) -> WorkflowExecution:
+        execution = await session.scalar(
+            select(WorkflowExecution)
+            .where(WorkflowExecution.outbox_event_id == event.id)
+            .with_for_update()
+        )
+        if execution is None:
+            execution = WorkflowExecution(
+                organization_id=event.organization_id,
+                outbox_event_id=event.id,
+                integration_id=integration_id,
+                status=status,
+                attempt=event.attempts,
+                started_at=now,
+            )
+            session.add(execution)
+            await session.flush()
+        else:
+            execution.integration_id = integration_id
+            execution.status = status
+            execution.attempt = event.attempts
+            if execution.started_at is None:
+                execution.started_at = now
+        if summary is not None:
+            execution.response_summary = summary
+        if status in TERMINAL_WORKFLOW_STATUSES:
+            execution.finished_at = now
+        return execution
 
     async def _finish(
         self,
@@ -298,13 +404,25 @@ def _sign(secret: str, timestamp: str, body: bytes) -> str:
     return hmac.new(secret.encode("utf-8"), signing_input, hashlib.sha256).hexdigest()
 
 
-def build_envelope(event: OutboxEvent) -> dict[str, Any]:
+def build_envelope(
+    event: OutboxEvent,
+    *,
+    extra_data: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     payload = event.payload_json or {}
     data = {
         key: _json_safe(payload[key])
         for key in _ALLOWED_DATA
         if key in payload and payload[key] is not None
     }
+    if extra_data:
+        data.update(
+            {
+                key: _json_safe(value)
+                for key, value in extra_data.items()
+                if key in _ALLOWED_DATA and value is not None
+            }
+        )
     version = payload.get("document_version")
     return {
         "event_id": str(event.id),

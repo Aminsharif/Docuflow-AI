@@ -15,7 +15,8 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 > **Status:** Phase 0 (discovery), Phase 1 (foundation), Phase 2 (document processing) and
 > Phase 3 (validation, review and approval) are complete. Phase 4 (n8n automation) is in progress:
 > encrypted integration configuration, durable outbox dispatch, HMAC-signed deliveries,
-> retry/dead-letter handling and the importable WF-01 sandbox workflow are implemented.
+> retry/dead-letter handling, the WF-01 sandbox workflow and authenticated callback execution
+> tracking are implemented.
 > The API skeleton (`apps/api`) runs with health/readiness/version endpoints, PostgreSQL
 > models, Alembic migrations, cookie-session authentication with Argon2id and CSRF, and
 > organizations with server-side role-based access. The web app (`apps/web`) provides
@@ -32,8 +33,9 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 > idempotent retries. Approval decisions also write an audit entry and an outbox event in the same
 > transaction.
 > **Live OpenAI calls have not been made; tests use mocked providers.**
-> Authenticated callbacks, execution history, workflow activation and customer workflows do not
-> exist yet. Nothing has been deployed. No accuracy, customer, savings or production claims are made.
+> Authenticated callbacks and workflow execution tracking are implemented. Execution history UI,
+> workflow activation and customer workflows do not exist yet. Nothing has been deployed. No
+> accuracy, customer, savings or production claims are made.
 
 The product and architecture baseline is [`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md). Discovery
 findings and the phased build plan are in [`docs/REPOSITORY_AUDIT.md`](docs/REPOSITORY_AUDIT.md)
@@ -167,10 +169,9 @@ cd apps/api
 uv run python -m app.workers.runner
 ```
 
-> The worker polls the durable job queue and runs the `extract_invoice` handler. If no provider
-> credentials are configured, documents queued for extraction fail with
-> `provider_not_configured` and can be retried after configuration. Outbox processing arrives in a
-> later task.
+> The worker polls the durable job queue, runs the `extract_invoice` handler and dispatches the
+> outbox. If no provider credentials are configured, documents queued for extraction fail with
+> `provider_not_configured` and can be retried after configuration.
 
 ## Common commands
 
@@ -208,6 +209,7 @@ not installed.
 | [`docs/api/APPROVALS.md`](docs/api/APPROVALS.md) | Approvals queue filters and pagination |
 | [`docs/api/ACTIVITY.md`](docs/api/ACTIVITY.md) | Audit timeline API and roles |
 | [`docs/api/INTEGRATIONS.md`](docs/api/INTEGRATIONS.md) | Encrypted integration configuration and tests |
+| [`docs/api/CALLBACKS.md`](docs/api/CALLBACKS.md) | Authenticated n8n callbacks and execution states |
 | [`docs/api/REVIEWS.md`](docs/api/REVIEWS.md) | Submit, approve/reject and review role matrix |
 | [`docs/api/VALIDATION.md`](docs/api/VALIDATION.md) | Stored validation findings and revalidation |
 | [`docs/architecture/FRONTEND.md`](docs/architecture/FRONTEND.md) | Next.js structure, auth flow and testing |
@@ -219,6 +221,7 @@ not installed.
 | [`docs/architecture/VALIDATION.md`](docs/architecture/VALIDATION.md) | Deterministic validation rules, severity and finding contract |
 | [`docs/architecture/OUTBOX.md`](docs/architecture/OUTBOX.md) | Atomic decision, audit log and outbox events |
 | [`docs/architecture/INTEGRATIONS.md`](docs/architecture/INTEGRATIONS.md) | Integration secrets, encryption, masking and test connections |
+| [`docs/architecture/WORKFLOWS.md`](docs/architecture/WORKFLOWS.md) | Workflow execution lifecycle and isolation |
 | [`docs/n8n/WF-01-INVOICE-APPROVED.md`](docs/n8n/WF-01-INVOICE-APPROVED.md) | Sandbox workflow signature verification and deduplication |
 | [`docs/deployment/LOCAL_DEVELOPMENT.md`](docs/deployment/LOCAL_DEVELOPMENT.md) | Compose and native local workflows |
 | [`docs/testing/CI.md`](docs/testing/CI.md) | GitHub Actions jobs, contract drift and gaps |

@@ -11,13 +11,13 @@ from typing import Any
 
 import httpx
 import pytest
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from app.core.config import Settings
 from app.integrations.crypto import IntegrationCrypto
-from app.models import Integration, Organization, OutboxEvent
+from app.models import Integration, Organization, OutboxEvent, WorkflowExecution
 from app.services.outbox import OutboxDispatcher, build_envelope
 
 KEY = base64.urlsafe_b64encode(b"o" * 32).decode("ascii")
@@ -63,6 +63,16 @@ def _settings(**overrides: object) -> Settings:
         "outbox_lease_seconds": 60,
     }
     return Settings(**{**values, **overrides})  # type: ignore[arg-type]
+
+
+async def _execution(
+    factory: async_sessionmaker[AsyncSession],
+    event_id: uuid.UUID,
+) -> WorkflowExecution | None:
+    async with factory() as session:
+        return await session.scalar(
+            select(WorkflowExecution).where(WorkflowExecution.outbox_event_id == event_id)
+        )
 
 
 async def _seed(
@@ -174,7 +184,11 @@ async def test_dispatches_allowlisted_envelope(
         "vendor_name": "Demo Supplies Ltd",
         "currency": "USD",
         "total": "105.00",
+        "execution_id": body["data"]["execution_id"],
+        "integration_id": body["data"]["integration_id"],
     }
+    assert uuid.UUID(body["data"]["execution_id"])
+    assert uuid.UUID(body["data"]["integration_id"])
     assert "unexpected" not in body["data"]
 
     async with session_factory() as session:
@@ -185,6 +199,13 @@ async def test_dispatches_allowlisted_envelope(
         assert stored.locked_at is None
         assert stored.locked_by is None
         assert stored.last_error is None
+        execution = await session.scalar(
+            select(WorkflowExecution).where(WorkflowExecution.outbox_event_id == event_id)
+        )
+        assert execution is not None
+        assert execution.status == "running"
+        assert execution.attempt == 1
+        assert execution.started_at is not None
 
 
 async def test_no_active_integration_marks_failed(
@@ -201,6 +222,10 @@ async def test_no_active_integration_marks_failed(
         assert stored.status == "failed"
         assert stored.attempts == 1
         assert stored.last_error == "No active n8n integration is configured."
+    execution = await _execution(session_factory, event_id)
+    assert execution is not None
+    assert execution.status == "failed"
+    assert execution.integration_id is None
 
 
 async def test_http_5xx_schedules_retry_without_secret(
@@ -227,6 +252,9 @@ async def test_http_5xx_schedules_retry_without_secret(
         assert stored.locked_at is None
         assert SECRET not in (stored.last_error or "")
         assert "dispatch-token" not in (stored.last_error or "")
+    execution = await _execution(session_factory, event_id)
+    assert execution is not None
+    assert execution.status == "retry_scheduled"
 
 
 async def test_network_failure_schedules_retry(
@@ -252,6 +280,9 @@ async def test_network_failure_schedules_retry(
         assert stored.status == "pending"
         assert stored.attempts == 1
         assert stored.last_error == "The integration endpoint could not be reached."
+    execution = await _execution(session_factory, event_id)
+    assert execution is not None
+    assert execution.status == "retry_scheduled"
 
 
 async def test_retry_then_success(
@@ -283,6 +314,10 @@ async def test_retry_then_success(
         assert stored.status == "dispatched"
         assert stored.attempts == 2
         assert stored.last_error is None
+    execution = await _execution(session_factory, event_id)
+    assert execution is not None
+    assert execution.status == "running"
+    assert execution.attempt == 2
 
 
 async def test_4xx_is_terminal(
@@ -304,6 +339,10 @@ async def test_4xx_is_terminal(
         assert stored.status == "failed"
         assert stored.attempts == 1
         assert stored.last_error == "Endpoint returned HTTP 400."
+    execution = await _execution(session_factory, event_id)
+    assert execution is not None
+    assert execution.status == "failed"
+    assert execution.finished_at is not None
 
 
 async def test_429_is_retried(
@@ -345,6 +384,9 @@ async def test_exhausted_retries_dead_letter(
         assert stored.status == "dead_letter"
         assert stored.attempts == 1
         assert (stored.last_error or "").startswith("Retries exhausted:")
+    execution = await _execution(session_factory, event_id)
+    assert execution is not None
+    assert execution.status == "failed"
 
 
 async def test_expired_claim_is_reclaimed(

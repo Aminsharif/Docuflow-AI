@@ -122,6 +122,11 @@ pending -> dispatching -> dispatched
 
 Events are not dispatched without an `active` n8n integration.
 
+The dispatcher also creates/updates one `workflow_executions` row per event (`dispatched` before
+send, `running` after 2xx, `retry_scheduled` on transient failure). The authenticated n8n callback
+records `running` or a terminal outcome without changing document approval. See
+[`WORKFLOWS.md`](WORKFLOWS.md).
+
 ## Concurrency
 
 Approve/reject uses the same document row lock and expected-version check as the rest of the
