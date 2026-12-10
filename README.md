@@ -12,21 +12,19 @@ upload -> AI extraction -> deterministic validation -> human review/edit
        -> human approval/rejection -> signed n8n automation -> execution history + audit trail
 ```
 
-> **Status:** Phase 0 (discovery) and Phase 1 (foundation) are complete. Phase 2 (document
-> processing) is complete: private storage, secure invoice upload, document list/detail,
-> lifecycle transitions, authorization-gated downloads, a durable job queue, PDF text extraction,
-> OCR/AI provider adapters, normalized invoice persistence, and queued extraction with process and
-> retry endpoints.
+> **Status:** Phase 0 (discovery), Phase 1 (foundation) and Phase 2 (document processing) are
+> complete. Phase 3 (validation, review and approval) is in progress: the deterministic validation
+> rule engine is implemented.
 > The API skeleton (`apps/api`) runs with health/readiness/version endpoints, PostgreSQL
 > models, Alembic migrations, cookie-session authentication with Argon2id and CSRF, and
 > organizations with server-side role-based access. The web scaffold (`apps/web`) provides
 > login/registration, an organization switcher and a dashboard, using the generated
 > `packages/api-client`. A Docker Compose local stack runs PostgreSQL, API, worker and web.
 > A GitHub Actions CI baseline covers backend, frontend and API-contract drift.
-> **Live OpenAI calls have not been made and no provider credentials are configured; extraction
-> runs against mocked providers in tests. Validation, human review and automation do not exist
-> yet.** The worker processes `extract_invoice` jobs and nothing has been deployed. No accuracy,
-> customer, savings or production claims are made.
+> Uploads are queued, processed by the worker, persisted as normalized invoices and validated by
+> deterministic rules. **Live OpenAI calls have not been made; tests use mocked providers.**
+> Validation results are not persisted yet, and review, approval, audit and automation do not
+> exist. Nothing has been deployed. No accuracy, customer, savings or production claims are made.
 
 The product and architecture baseline is [`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md). Discovery
 findings and the phased build plan are in [`docs/REPOSITORY_AUDIT.md`](docs/REPOSITORY_AUDIT.md)
@@ -203,6 +201,7 @@ not installed.
 | [`docs/architecture/JOBS.md`](docs/architecture/JOBS.md) | Durable queue, claiming, leases and retries |
 | [`docs/architecture/EXTRACTION.md`](docs/architecture/EXTRACTION.md) | PDF text extraction, limits and scanned detection |
 | [`docs/architecture/AI_EXTRACTION.md`](docs/architecture/AI_EXTRACTION.md) | Invoice schema, OCR/LLM adapters and provider safety |
+| [`docs/architecture/VALIDATION.md`](docs/architecture/VALIDATION.md) | Deterministic validation rules, severity and finding contract |
 | [`docs/deployment/LOCAL_DEVELOPMENT.md`](docs/deployment/LOCAL_DEVELOPMENT.md) | Compose and native local workflows |
 | [`docs/testing/CI.md`](docs/testing/CI.md) | GitHub Actions jobs, contract drift and gaps |
 
