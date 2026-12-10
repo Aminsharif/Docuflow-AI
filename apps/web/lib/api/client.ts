@@ -9,3 +9,8 @@ const client = createApiClient({
 
 export const authApi = client.auth;
 export const organizationsApi = client.organizations;
+export const documentsApi = client.documents;
+export const invoicesApi = client.invoices;
+export const validationsApi = client.validations;
+export const reviewsApi = client.reviews;
+export const extractionsApi = client.extractions;

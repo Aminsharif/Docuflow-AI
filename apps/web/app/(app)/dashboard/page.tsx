@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   ArrowRight,
   Building2,
@@ -37,9 +38,9 @@ const FOUNDATION_ITEMS = [
 ];
 
 const NEXT_ITEMS = [
-  "Document intake and private storage",
-  "AI extraction and deterministic validation",
-  "Human review, approval and audit trail",
+  "Private invoice upload and extraction",
+  "Deterministic validation and review",
+  "Approval with audit and idempotent decisions",
   "Signed n8n automation and execution history",
 ];
 
@@ -62,10 +63,16 @@ export default function DashboardPage() {
           Welcome{user ? `, ${user.display_name}` : ""}
         </h1>
         <p className="max-w-2xl text-sm text-muted-foreground">
-          This is the foundation build. Invoice intake, extraction, validation,
-          approval and automation are implemented in later phases; no processing
-          metrics are shown because none exist yet.
+          Uploaded invoices are extracted, validated and ready for review.
+          Open a document from the documents list to correct fields and approve
+          it. No processing metrics are shown because none are measured yet.
         </p>
+        <Link
+          href="/documents"
+          className="inline-flex w-fit items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline"
+        >
+          Open documents <ArrowRight aria-hidden="true" className="h-4 w-4" />
+        </Link>
       </div>
 
       {error ? (
@@ -187,23 +194,31 @@ export default function DashboardPage() {
         <CardHeader>
           <CardTitle>Release 1 path</CardTitle>
           <CardDescription>
-            The remaining invoice workflow is built in reviewed phases. Items
-            below are not available yet.
+            Review workflow items below are available; automation is built in a
+            later phase.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-2">
-          {NEXT_ITEMS.map((item) => (
-            <div
-              key={item}
-              className="flex gap-3 rounded-lg border bg-muted/40 p-3 text-sm"
-            >
-              <CircleDashed
-                aria-hidden="true"
-                className="mt-0.5 h-4 w-4 text-muted-foreground"
-              />
-              <span>{item}</span>
-            </div>
-          ))}
+          {NEXT_ITEMS.map((item, index) => {
+            const done = index < 3;
+            const Icon = done ? CheckCircle2 : CircleDashed;
+            return (
+              <div
+                key={item}
+                className="flex gap-3 rounded-lg border bg-muted/40 p-3 text-sm"
+              >
+                <Icon
+                  aria-hidden="true"
+                  className={
+                    done
+                      ? "mt-0.5 h-4 w-4 text-emerald-600"
+                      : "mt-0.5 h-4 w-4 text-muted-foreground"
+                  }
+                />
+                <span>{item}</span>
+              </div>
+            );
+          })}
         </CardContent>
       </Card>
 

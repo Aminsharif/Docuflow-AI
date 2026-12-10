@@ -38,7 +38,7 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { label: "Documents", icon: FileText, soon: true },
+  { label: "Documents", href: "/documents", icon: FileText },
   { label: "Approvals", icon: CheckSquare, soon: true },
   { label: "Automation", icon: Workflow, soon: true },
   { label: "Activity", icon: Activity, soon: true },
@@ -260,10 +260,11 @@ function AppShellLayout({ children }: { children: ReactNode }) {
         </div>
         <div className="border-t p-4">
           <p className="text-xs font-medium text-muted-foreground">
-            Foundation build
+            Review workflow
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Document intake and approval arrive in later phases.
+            Upload, extraction, validation and approval are available. Automation
+            arrives in a later phase.
           </p>
         </div>
       </aside>

@@ -60,6 +60,7 @@ curl -b cookies.txt \
 |---|---|---|
 | GET | `/api/v1/organizations/{organization_id}/documents` | `documents.read` |
 | GET | `/api/v1/documents/{document_id}` | `documents.read` |
+| GET | `/api/v1/documents/{document_id}/extractions` | `documents.read` |
 | POST | `/api/v1/documents/{document_id}/download-url` | `documents.read` |
 | GET | `/api/v1/documents/{document_id}/content` | `documents.read` |
 
@@ -138,6 +139,17 @@ Authorization always happens **before** a URL is generated.
 `Content-Disposition: attachment` (RFC 5987 filename), `Cache-Control: private, no-store`,
 `X-Content-Type-Options: nosniff` and a restrictive `Content-Security-Policy`. Missing storage
 objects return `404`; storage failures return `503`.
+
+For the detail-page preview, send `?disposition=inline`. The response uses
+`Content-Disposition: inline`, `frame-ancestors 'self'` and the same cache/type protections; the
+default remains an attachment so a normal download cannot be rendered as a page.
+
+## Processing history
+
+`GET /documents/{id}/extractions?limit=20` returns extraction runs newest first, 1–100 per page.
+Each item includes provider, model, schema version, status, page count, sanitized error code/text,
+start time and completion time. `raw_result_reference` is never exposed. All document readers can
+view the history; cross-organization access is hidden with `404`.
 
 ## Validation
 

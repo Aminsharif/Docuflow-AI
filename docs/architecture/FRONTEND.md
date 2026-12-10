@@ -1,7 +1,7 @@
 # Frontend Architecture (Next.js)
 
-Phase 1.6 adds the web scaffold at `apps/web`. It provides authentication screens, a responsive
-app shell, an organization switcher and a dashboard. Invoice screens are intentionally absent.
+Phase 3.7 adds the document list and document detail review screen. It builds on the Phase 1.6
+scaffold: authentication, an organization switcher and a dashboard.
 
 ## Stack
 
@@ -20,14 +20,15 @@ app shell, an organization switcher and a dashboard. Invoice screens are intenti
 apps/web/
   app/
     (auth)/login, (auth)/register, (auth)/layout.tsx
-    (app)/dashboard, (app)/layout.tsx
+    (app)/dashboard, (app)/documents, (app)/documents/[documentId], (app)/layout.tsx
     layout.tsx, page.tsx, globals.css
   components/
     auth/            login/register forms (presentational + submit callback)
+    documents/       status badge, invoice editor, actions, validation, history
     layout/          app shell and organization switcher
     organizations/   create-organization form
     providers/       session and organization contexts
-    ui/              button, input, label, card, alert, badge, select, spinner
+    ui/              button, input, label, card, alert, badge, select, textarea, spinner
   lib/api/           client singleton + type re-exports
   tests/             component tests and Vitest setup
 
@@ -73,6 +74,34 @@ cookie is HttpOnly and is never read by the client.
 Switching is a `POST /organizations/{id}/switch`; the API re-validates membership and sets the
 `docuflow_org` cookie. The cookie is a UI hint and is never trusted for authorization.
 
+## Documents
+
+`/documents` lists up to 50 documents for the active organization with an optional status filter
+and links to the detail page. The list is client-rendered through the typed API client.
+
+`/documents/[documentId]` loads, in parallel after the document:
+
+- `GET /documents/{id}/invoice` (409 means extraction has not produced an invoice);
+- `GET /documents/{id}/validation`;
+- `GET /documents/{id}/extractions` (latest 20);
+- `POST /documents/{id}/download-url`.
+
+The page shows:
+
+- **Source preview:** an iframe using a presigned URL when configured, or the authenticated
+  `/content?disposition=inline` endpoint for local storage.
+- **Invoice editor:** normalized fields and line items with add/remove, a change reason, and
+  optimistic concurrency. A `409 version_conflict` shows a conflict banner with a reload action
+  instead of overwriting.
+- **Actions:** queue/retry processing, submit, approve or reject according to document status and
+  the current organization role. Decision comments are supported.
+- **Validation panel:** error/warning/info counts, rule code, field path, expected/actual and a
+  revalidate action for permitted roles.
+- **Processing history:** extraction provider/model, page count, times and sanitized errors.
+
+After a save or review action the page refreshes the invoice, validation and history. Mutations
+always go through the API; hiding a button is not treated as authorization.
+
 ## Design system
 
 - Navy (`#0b1f3a`) primary, white/slate surfaces, restrained blue accents.
@@ -81,8 +110,8 @@ Switching is a `POST /organizations/{id}/switch`; the API re-validates membershi
 - Components follow shadcn conventions (`class-variance-authority`, `clsx`,
   `tailwind-merge`) and are local source files, not a runtime dependency.
 - Status is communicated with text/badges, not colour alone.
-- Focus-visible rings, labels, `aria-busy`, `aria-current`, `role="alert"` and a skip link are
-  included.
+- Focus-visible rings, labels, `aria-busy`, `aria-current`, `role="alert"`, table captions,
+  accessible line-item labels and a skip link are included.
 
 ## Testing
 
@@ -95,9 +124,11 @@ npm run test --workspace @docuflow/api-client
 ```
 
 Implemented component tests: button interaction/disabled state, login form submission and API
-error display/validation messaging, and organization switcher selection/empty state. The API
-client package adds six tests for CSRF bootstrapping, error envelopes, 204 responses and network
-failures.
+error display/validation messaging, organization switcher selection/empty state, invoice editor
+save/conflict/read-only states, validation panel counts/revalidate, and document action role/state
+gating. The API client package adds ten tests for CSRF bootstrapping, error envelopes, 204
+responses, network failures, document filters, invoice PATCH, review decisions and extraction
+history.
 
 ## Configuration
 
@@ -113,10 +144,12 @@ Next reads `.env*` from `apps/web`, not the repository root.
 
 ## Known limitations
 
-- No server-side session guard or server-rendered data fetching; the shell hydrates client-side.
+- No server-side session guard or server-rendered data fetching; pages hydrate client-side.
 - No Playwright E2E suite yet (planned for Phase 5).
-- Navigation items beyond Dashboard are disabled placeholders marked "Soon".
+- Approvals and Activity navigation remain disabled placeholders until task 3.8.
+- There is no upload UI yet; documents are uploaded through the API.
+- Document pages do not poll; users refresh manually after queued processing.
 - No dark mode, internationalisation, or offline behaviour.
 - The API contract is generated from FastAPI/OpenAPI into `packages/api-client`; committed
   generated files can drift until the CI check in task 1.9.
-- No document, approval or automation UI exists yet.
+- Source preview depends on browser PDF support and the configured storage adapter.

@@ -283,6 +283,30 @@ async def test_content_disposition_encodes_filename(
     assert "filename*=UTF-8''Rechnung%20%C3%BC.pdf" in disposition
 
 
+async def test_content_inline_disposition_for_preview(
+    storage_client: tuple[AsyncClient, FastAPI],
+) -> None:
+    client, _ = storage_client
+    organization_id = await create_org(client)
+    uploaded = await upload_invoice(client, organization_id)
+    document_id = uploaded.json()["id"]
+
+    content = await client.get(
+        f"/api/v1/documents/{document_id}/content",
+        params={"disposition": "inline"},
+    )
+
+    assert content.status_code == 200
+    assert content.headers["content-disposition"].startswith("inline;")
+    assert "frame-ancestors 'self'" in content.headers["content-security-policy"]
+
+    invalid = await client.get(
+        f"/api/v1/documents/{document_id}/content",
+        params={"disposition": "download"},
+    )
+    assert invalid.status_code == 422
+
+
 async def test_nonexistent_document_is_not_found(
     storage_client: tuple[AsyncClient, FastAPI],
 ) -> None:

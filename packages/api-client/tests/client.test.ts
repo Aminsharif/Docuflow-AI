@@ -130,4 +130,79 @@ describe("createApiClient", () => {
       code: "network_error",
     });
   });
+
+  it("encodes document list filters", async () => {
+    const fetchImpl = fetchMock(async (input) => {
+      expect(String(input)).toBe(
+        "/api/v1/organizations/org-1/documents?limit=10&status=review_required",
+      );
+      return jsonResponse({
+        items: [],
+        total: 0,
+        limit: 10,
+        offset: 0,
+      });
+    });
+    const api = createApiClient({ fetchImpl });
+
+    await expect(
+      api.documents.list("org-1", { limit: 10, status: "review_required" }),
+    ).resolves.toMatchObject({ total: 0 });
+  });
+
+  it("patches an invoice with CSRF protection", async () => {
+    document.cookie = `${CSRF_COOKIE}=csrf-token-123; path=/`;
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const fetchImpl = fetchMock(async (input, init) => {
+      const url = String(input);
+      calls.push({ url, init });
+      if (url.endsWith("/auth/csrf")) {
+        return jsonResponse({ csrf_token: "csrf-token-123" });
+      }
+      return jsonResponse({ id: "invoice-1", version: 2 });
+    });
+    const api = createApiClient({ fetchImpl });
+
+    await api.invoices.update("doc-1", { version: 1, total: "127.00" });
+
+    expect(calls[1]?.url).toBe("/api/v1/documents/doc-1/invoice");
+    expect(calls[1]?.init?.method).toBe("PATCH");
+    expect(JSON.parse(String(calls[1]?.init?.body))).toEqual({
+      version: 1,
+      total: "127.00",
+    });
+  });
+
+  it("sends review decisions with comments", async () => {
+    document.cookie = `${CSRF_COOKIE}=csrf-token-123; path=/`;
+    let decisionBody: unknown;
+    const fetchImpl = fetchMock(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith("/auth/csrf")) {
+        return jsonResponse({ csrf_token: "csrf-token-123" });
+      }
+      expect(url).toBe("/api/v1/documents/doc-1/reject");
+      decisionBody = JSON.parse(String(init?.body));
+      return jsonResponse({ id: "doc-1", status: "rejected", version: 5 });
+    });
+    const api = createApiClient({ fetchImpl });
+
+    await api.reviews.reject("doc-1", 4, "Wrong supplier");
+
+    expect(decisionBody).toEqual({ version: 4, comment: "Wrong supplier" });
+  });
+
+  it("requests extraction history with a limit", async () => {
+    const fetchImpl = fetchMock(async (input) => {
+      expect(String(input)).toBe(
+        "/api/v1/documents/doc-1/extractions?limit=5",
+      );
+      return jsonResponse({ items: [] });
+    });
+    const api = createApiClient({ fetchImpl });
+
+    await expect(api.extractions.list("doc-1", 5)).resolves.toEqual({
+      items: [],
+    });
+  });
 });

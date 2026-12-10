@@ -43,7 +43,23 @@ const api = createApiClient({
 const user = await api.auth.me();
 const organizations = await api.organizations.list();
 const created = await api.organizations.create({ name: "Acme Supplies" });
+const documents = await api.documents.list(created.id, { status: "review_required" });
+const invoice = await api.invoices.get(documents.items[0].id);
+await api.invoices.update(invoice.document_id, { version: invoice.version, total: "105.00" });
+await api.reviews.approve(invoice.document_id, 4, "Checked against the source");
+const validation = await api.validations.get(invoice.document_id);
+const runs = await api.extractions.list(invoice.document_id);
 ```
+
+| Group | Methods |
+|---|---|
+| `auth` | `me`, `login`, `register`, `logout`, `logoutAll` |
+| `organizations` | `list`, `current`, `create`, `switch` |
+| `documents` | `list`, `get`, `process`, `retry`, `downloadUrl` |
+| `invoices` | `get`, `update` |
+| `validations` | `get`, `revalidate` |
+| `reviews` | `submit`, `approve`, `reject` |
+| `extractions` | `list` |
 
 | Config | Default | Purpose |
 |---|---|---|
@@ -78,7 +94,8 @@ npm run test --workspace @docuflow/api-client
 ```
 
 Covered: current-user request, CSRF bootstrap and header injection, error-envelope mapping,
-204 handling, validation messaging and network-failure mapping.
+204 handling, validation messaging, network-failure mapping, list filters, invoice PATCH,
+review decisions and extraction history.
 
 ## Known limitations
 

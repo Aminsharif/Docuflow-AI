@@ -1,4 +1,12 @@
 export type {
+  Document,
+  DocumentList,
+  DownloadUrl,
+  ExtractionRun,
+  ExtractionRunList,
+  Invoice,
+  InvoiceItemUpdateInput,
+  InvoiceUpdateInput,
   LoginInput,
   Member,
   Organization,
@@ -6,4 +14,6 @@ export type {
   OrganizationRole,
   RegisterInput,
   User,
+  ValidationFinding,
+  ValidationReport,
 } from "@docuflow/api-client";

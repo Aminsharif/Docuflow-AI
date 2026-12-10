@@ -17,9 +17,11 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 > engine, persisted findings and validation API are implemented.
 > The API skeleton (`apps/api`) runs with health/readiness/version endpoints, PostgreSQL
 > models, Alembic migrations, cookie-session authentication with Argon2id and CSRF, and
-> organizations with server-side role-based access. The web scaffold (`apps/web`) provides
-> login/registration, an organization switcher and a dashboard, using the generated
-> `packages/api-client`. A Docker Compose local stack runs PostgreSQL, API, worker and web.
+> organizations with server-side role-based access. The web app (`apps/web`) provides
+> login/registration, an organization switcher, a dashboard, a document list and a review screen
+> with source preview, editable fields and line items, validation findings and processing history,
+> using the generated `packages/api-client`. A Docker Compose local stack runs PostgreSQL, API,
+> worker and web.
 > A GitHub Actions CI baseline covers backend, frontend and API-contract drift.
 > Uploads are queued, processed by the worker, persisted as normalized invoices and validated by
 > deterministic rules; findings are stored and exposed through read/revalidate endpoints.

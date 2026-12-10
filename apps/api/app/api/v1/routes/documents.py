@@ -1,6 +1,6 @@
 """Document upload and read routes."""
 
-from typing import Annotated, cast
+from typing import Annotated, Literal, cast
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile, status
@@ -235,6 +235,7 @@ async def create_download_url(
 async def download_document_content(
     context: DocumentRead,
     storage: StorageDep,
+    disposition: Annotated[Literal["attachment", "inline"], Query()] = "attachment",
 ) -> Response:
     try:
         data = await storage.get(context.document.storage_key)
@@ -250,11 +251,13 @@ async def download_document_content(
     encoded_filename = quote(context.document.filename, safe="")
     headers = {
         "Content-Disposition": (
-            f"attachment; filename=\"download\"; filename*=UTF-8''{encoded_filename}"
+            f"{disposition}; filename=\"download\"; filename*=UTF-8''{encoded_filename}"
         ),
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
-        "Content-Security-Policy": "default-src 'none'; sandbox",
+        "Content-Security-Policy": (
+            "frame-ancestors 'self'" if disposition == "inline" else "default-src 'none'; sandbox"
+        ),
     }
     return Response(
         content=data,

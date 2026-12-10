@@ -6,6 +6,16 @@ export type User = Schemas["UserResponse"];
 export type LoginInput = Schemas["LoginRequest"];
 export type RegisterInput = Schemas["RegisterRequest"];
 export type Member = Schemas["MemberResponse"];
+export type Document = Schemas["DocumentResponse"];
+export type DocumentList = Schemas["DocumentListResponse"];
+export type DownloadUrl = Schemas["DownloadUrlResponse"];
+export type Invoice = Schemas["InvoiceResponse"];
+export type InvoiceUpdateInput = Schemas["InvoiceUpdate"];
+export type InvoiceItemUpdateInput = Schemas["InvoiceItemUpdate"];
+export type ValidationReport = Schemas["ValidationResponse"];
+export type ValidationFinding = Schemas["ValidationFindingResponse"];
+export type ExtractionRun = Schemas["ExtractionRunResponse"];
+export type ExtractionRunList = Schemas["ExtractionRunListResponse"];
 
 export type OrganizationRole = "owner" | "admin" | "reviewer" | "approver" | "viewer";
 
@@ -70,6 +80,14 @@ export interface ApiClientConfig {
 interface RequestOptions {
   method?: string;
   body?: unknown;
+  headers?: Record<string, string>;
+  query?: Record<string, string | number | boolean | null | undefined>;
+}
+
+export interface DocumentListQuery {
+  limit?: number;
+  offset?: number;
+  status?: string;
 }
 
 export interface ApiClient {
@@ -85,6 +103,43 @@ export interface ApiClient {
     current: () => Promise<Organization>;
     create: (input: CreateOrganizationInput) => Promise<Organization>;
     switch: (organizationId: string) => Promise<Organization>;
+  };
+  documents: {
+    list: (
+      organizationId: string,
+      query?: DocumentListQuery,
+    ) => Promise<DocumentList>;
+    get: (documentId: string) => Promise<Document>;
+    process: (documentId: string) => Promise<Document>;
+    retry: (documentId: string) => Promise<Document>;
+    downloadUrl: (documentId: string) => Promise<DownloadUrl>;
+  };
+  invoices: {
+    get: (documentId: string) => Promise<Invoice>;
+    update: (
+      documentId: string,
+      input: InvoiceUpdateInput,
+    ) => Promise<Invoice>;
+  };
+  validations: {
+    get: (documentId: string) => Promise<ValidationReport>;
+    revalidate: (documentId: string) => Promise<ValidationReport>;
+  };
+  reviews: {
+    submit: (documentId: string, version: number) => Promise<Document>;
+    approve: (
+      documentId: string,
+      version: number,
+      comment?: string,
+    ) => Promise<Document>;
+    reject: (
+      documentId: string,
+      version: number,
+      comment?: string,
+    ) => Promise<Document>;
+  };
+  extractions: {
+    list: (documentId: string, limit?: number) => Promise<ExtractionRunList>;
   };
 }
 
@@ -137,18 +192,30 @@ export function createApiClient(config: ApiClientConfig = {}): ApiClient {
 
   async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
     const method = (options.method ?? "GET").toUpperCase();
-    const headers: Record<string, string> = { Accept: "application/json" };
+    const headers: Record<string, string> = {
+      Accept: "application/json",
+      ...options.headers,
+    };
 
-    if (options.body !== undefined) {
+    if (options.body !== undefined && !headers["Content-Type"]) {
       headers["Content-Type"] = "application/json";
     }
     if (UNSAFE_METHODS.has(method)) {
       headers["X-CSRF-Token"] = await ensureCsrfToken();
     }
 
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(options.query ?? {})) {
+      if (value !== undefined && value !== null && value !== "") {
+        query.set(key, String(value));
+      }
+    }
+    const queryString = query.toString();
+    const url = `${baseUrl}${path}${queryString ? `?${queryString}` : ""}`;
+
     let response: Response;
     try {
-      response = await fetchImpl(`${baseUrl}${path}`, {
+      response = await fetchImpl(url, {
         method,
         credentials: "same-origin",
         headers,
@@ -198,6 +265,80 @@ export function createApiClient(config: ApiClientConfig = {}): ApiClient {
         request<Organization>(
           `/organizations/${encodeURIComponent(organizationId)}/switch`,
           { method: "POST" },
+        ),
+    },
+    documents: {
+      list: (organizationId, query) =>
+        request<DocumentList>(
+          `/organizations/${encodeURIComponent(organizationId)}/documents`,
+          {
+            query: {
+              limit: query?.limit,
+              offset: query?.offset,
+              status: query?.status,
+            },
+          },
+        ),
+      get: (documentId) =>
+        request<Document>(`/documents/${encodeURIComponent(documentId)}`),
+      process: (documentId) =>
+        request<Document>(
+          `/documents/${encodeURIComponent(documentId)}/process`,
+          { method: "POST" },
+        ),
+      retry: (documentId) =>
+        request<Document>(
+          `/documents/${encodeURIComponent(documentId)}/retry`,
+          { method: "POST" },
+        ),
+      downloadUrl: (documentId) =>
+        request<DownloadUrl>(
+          `/documents/${encodeURIComponent(documentId)}/download-url`,
+          { method: "POST" },
+        ),
+    },
+    invoices: {
+      get: (documentId) =>
+        request<Invoice>(`/documents/${encodeURIComponent(documentId)}/invoice`),
+      update: (documentId, input) =>
+        request<Invoice>(
+          `/documents/${encodeURIComponent(documentId)}/invoice`,
+          { method: "PATCH", body: input },
+        ),
+    },
+    validations: {
+      get: (documentId) =>
+        request<ValidationReport>(
+          `/documents/${encodeURIComponent(documentId)}/validation`,
+        ),
+      revalidate: (documentId) =>
+        request<ValidationReport>(
+          `/documents/${encodeURIComponent(documentId)}/revalidate`,
+          { method: "POST" },
+        ),
+    },
+    reviews: {
+      submit: (documentId, version) =>
+        request<Document>(
+          `/documents/${encodeURIComponent(documentId)}/submit-for-approval`,
+          { method: "POST", body: { version } },
+        ),
+      approve: (documentId, version, comment) =>
+        request<Document>(
+          `/documents/${encodeURIComponent(documentId)}/approve`,
+          { method: "POST", body: { version, comment } },
+        ),
+      reject: (documentId, version, comment) =>
+        request<Document>(
+          `/documents/${encodeURIComponent(documentId)}/reject`,
+          { method: "POST", body: { version, comment } },
+        ),
+    },
+    extractions: {
+      list: (documentId, limit) =>
+        request<ExtractionRunList>(
+          `/documents/${encodeURIComponent(documentId)}/extractions`,
+          { query: { limit } },
         ),
     },
   };
