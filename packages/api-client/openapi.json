@@ -139,6 +139,21 @@
         "title": "DocumentStatus",
         "type": "string"
       },
+      "DocumentTransitionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "DocumentTransitionRequest",
+        "type": "object"
+      },
       "DownloadUrlResponse": {
         "properties": {
           "expires_in_seconds": {
@@ -1494,6 +1509,59 @@
         ]
       }
     },
+    "/api/v1/documents/{document_id}/approve": {
+      "post": {
+        "operationId": "approve_document_api_v1_documents__document_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentTransitionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve a pending document",
+        "tags": [
+          "reviews"
+        ]
+      }
+    },
     "/api/v1/documents/{document_id}/content": {
       "get": {
         "operationId": "download_document_content_api_v1_documents__document_id__content_get",
@@ -1715,6 +1783,59 @@
         ]
       }
     },
+    "/api/v1/documents/{document_id}/reject": {
+      "post": {
+        "operationId": "reject_document_api_v1_documents__document_id__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentTransitionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reject a document under review or pending approval",
+        "tags": [
+          "reviews"
+        ]
+      }
+    },
     "/api/v1/documents/{document_id}/retry": {
       "post": {
         "operationId": "retry_document_api_v1_documents__document_id__retry_post",
@@ -1798,6 +1919,59 @@
         "summary": "Run deterministic validation again",
         "tags": [
           "validation"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/submit-for-approval": {
+      "post": {
+        "operationId": "submit_for_approval_api_v1_documents__document_id__submit_for_approval_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentTransitionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit a reviewed document for approval",
+        "tags": [
+          "reviews"
         ]
       }
     },

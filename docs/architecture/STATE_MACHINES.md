@@ -44,6 +44,12 @@ Rules:
 - Processing transitions (`uploaded`/`failed` -> `queued` -> `processing` -> `review_required` or
   `failed`) are driven by the extraction worker; API callers only enqueue work and cannot set
   `processing` or `review_required` directly.
+- Review actions are explicit: `review_required -> pending_approval` (submit permission),
+  `pending_approval -> approved` (decide permission) and
+  `review_required`/`pending_approval -> rejected` (decide permission). Reviewers submit;
+  Approvers/Owner/Admin decide. Each action checks the expected document version.
+- No generic status endpoint exists; every transition has a dedicated action with its own
+  permission and legal source states.
 
 `failed -> queued` is an explicit retry extension beyond the master-plan diagram; it is the only
 additional edge.

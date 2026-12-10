@@ -14,6 +14,8 @@ class Permission(StrEnum):
     DOCUMENTS_UPLOAD = "documents.upload"
     DOCUMENTS_READ = "documents.read"
     DOCUMENTS_EDIT = "documents.edit"
+    DOCUMENTS_SUBMIT = "documents.submit"
+    DOCUMENTS_DECIDE = "documents.decide"
     DOCUMENTS_PROCESS = "documents.process"
 
 
@@ -26,6 +28,8 @@ _ALL_ORGANIZATION_PERMISSIONS = frozenset(
         Permission.DOCUMENTS_UPLOAD,
         Permission.DOCUMENTS_READ,
         Permission.DOCUMENTS_EDIT,
+        Permission.DOCUMENTS_SUBMIT,
+        Permission.DOCUMENTS_DECIDE,
         Permission.DOCUMENTS_PROCESS,
     }
 )
@@ -40,6 +44,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
             Permission.DOCUMENTS_UPLOAD,
             Permission.DOCUMENTS_READ,
             Permission.DOCUMENTS_EDIT,
+            Permission.DOCUMENTS_SUBMIT,
             Permission.DOCUMENTS_PROCESS,
         }
     ),
@@ -49,6 +54,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
             Permission.MEMBERS_READ,
             Permission.DOCUMENTS_UPLOAD,
             Permission.DOCUMENTS_READ,
+            Permission.DOCUMENTS_DECIDE,
             Permission.DOCUMENTS_PROCESS,
         }
     ),

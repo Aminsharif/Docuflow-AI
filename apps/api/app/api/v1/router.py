@@ -14,6 +14,7 @@ from app.api.v1.routes import (
     invoices,
     operations,
     organizations,
+    reviews,
     users,
     validations,
 )
@@ -26,3 +27,4 @@ api_router.include_router(organizations.router)
 api_router.include_router(documents.router)
 api_router.include_router(validations.router)
 api_router.include_router(invoices.router)
+api_router.include_router(reviews.router)

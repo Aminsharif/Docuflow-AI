@@ -239,6 +239,14 @@ DocumentEdit = Annotated[
     DocumentContext,
     Depends(require_document_permission(Permission.DOCUMENTS_EDIT)),
 ]
+DocumentSubmit = Annotated[
+    DocumentContext,
+    Depends(require_document_permission(Permission.DOCUMENTS_SUBMIT)),
+]
+DocumentDecide = Annotated[
+    DocumentContext,
+    Depends(require_document_permission(Permission.DOCUMENTS_DECIDE)),
+]
 DocumentProcess = Annotated[
     DocumentContext,
     Depends(require_document_permission(Permission.DOCUMENTS_PROCESS)),
