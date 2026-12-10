@@ -73,6 +73,11 @@ class Settings(BaseSettings):
     max_pages: int = Field(default=25, gt=0, le=100)
     max_extracted_text_chars: int = Field(default=200_000, gt=0, le=2_000_000)
     pdf_min_text_chars: int = Field(default=20, ge=0, le=10_000)
+    openai_api_key: str | None = None
+    openai_model: str | None = None
+    openai_base_url: str = "https://api.openai.com/v1"
+    ai_timeout_seconds: float = Field(default=120, gt=0)
+    ocr_render_dpi: int = Field(default=150, gt=0, le=300)
 
     @property
     def is_production(self) -> bool:

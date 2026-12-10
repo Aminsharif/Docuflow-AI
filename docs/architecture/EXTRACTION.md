@@ -80,7 +80,8 @@ Worker/API mapping and persistence arrive with extraction orchestration.
 
 ## Not implemented yet
 
-- OCR for scanned pages (task 2.6).
-- AI structured extraction and schema validation (task 2.6).
+- Wiring into the worker/document pipeline (task 2.8).
 - Persisting extraction runs/invoices (task 2.7).
-- Worker handler wiring and document status transitions (task 2.8).
+- OCR for scanned pages is implemented as an adapter but not yet orchestrated; see
+  [`AI_EXTRACTION.md`](AI_EXTRACTION.md).
+- AI schema validation is implemented, but evaluation and confidence calibration are not.

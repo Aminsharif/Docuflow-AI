@@ -22,9 +22,10 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 > login/registration, an organization switcher and a dashboard, using the generated
 > `packages/api-client`. A Docker Compose local stack runs PostgreSQL, API, worker and web.
 > A GitHub Actions CI baseline covers backend, frontend and API-contract drift.
-> **OCR, AI extraction, validation, review and automation do not exist yet**; the worker polls a
-> durable PostgreSQL job queue but no production handlers are registered yet, and nothing has
-> been deployed. No accuracy, customer, savings or production claims are made.
+> **OCR and AI extraction adapters are implemented but are not wired into the processing pipeline;
+> validation, review and automation do not exist yet.** The worker polls a durable PostgreSQL job
+> queue but no production handlers are registered yet, and nothing has been deployed. No accuracy,
+> customer, savings or production claims are made.
 
 The product and architecture baseline is [`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md). Discovery
 findings and the phased build plan are in [`docs/REPOSITORY_AUDIT.md`](docs/REPOSITORY_AUDIT.md)
@@ -198,6 +199,7 @@ not installed.
 | [`docs/architecture/STATE_MACHINES.md`](docs/architecture/STATE_MACHINES.md) | Document and workflow lifecycle rules |
 | [`docs/architecture/JOBS.md`](docs/architecture/JOBS.md) | Durable queue, claiming, leases and retries |
 | [`docs/architecture/EXTRACTION.md`](docs/architecture/EXTRACTION.md) | PDF text extraction, limits and scanned detection |
+| [`docs/architecture/AI_EXTRACTION.md`](docs/architecture/AI_EXTRACTION.md) | Invoice schema, OCR/LLM adapters and provider safety |
 | [`docs/deployment/LOCAL_DEVELOPMENT.md`](docs/deployment/LOCAL_DEVELOPMENT.md) | Compose and native local workflows |
 | [`docs/testing/CI.md`](docs/testing/CI.md) | GitHub Actions jobs, contract drift and gaps |
 
