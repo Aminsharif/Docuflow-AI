@@ -13,10 +13,9 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 ```
 
 > **Status:** Phase 0 (discovery), Phase 1 (foundation), Phase 2 (document processing) and
-> Phase 3 (validation, review and approval) are complete. Phase 4 (n8n automation) is complete:
-> encrypted integration configuration, durable outbox dispatch, HMAC-signed deliveries,
-> retry/dead-letter handling, the WF-01 sandbox workflow, authenticated callbacks, execution
-> tracking, manual retry and the failure scenario suite are implemented.
+> Phase 3 (validation, review and approval) are complete. Phase 4 (n8n automation) is complete.
+> Phase 5 (security, demo and QA) is in progress: the threat model and route-by-route
+> authorization review are documented; hardening, demo isolation, evaluation and E2E work remain.
 > The API skeleton (`apps/api`) runs with health/readiness/version endpoints, PostgreSQL
 > models, Alembic migrations, cookie-session authentication with Argon2id and CSRF, and
 > organizations with server-side role-based access. The web app (`apps/web`) provides
@@ -225,6 +224,7 @@ not installed.
 | [`docs/architecture/WORKFLOWS.md`](docs/architecture/WORKFLOWS.md) | Workflow execution lifecycle and isolation |
 | [`docs/n8n/WF-01-INVOICE-APPROVED.md`](docs/n8n/WF-01-INVOICE-APPROVED.md) | Sandbox workflow signature verification and deduplication |
 | [`docs/testing/FAILURE_SCENARIOS.md`](docs/testing/FAILURE_SCENARIOS.md) | Duplicate, replay, retry and dead-letter scenario coverage |
+| [`docs/security/SECURITY.md`](docs/security/SECURITY.md) | Threat model, controls and route authorization checklist |
 | [`docs/deployment/LOCAL_DEVELOPMENT.md`](docs/deployment/LOCAL_DEVELOPMENT.md) | Compose and native local workflows |
 | [`docs/testing/CI.md`](docs/testing/CI.md) | GitHub Actions jobs, contract drift and gaps |
 

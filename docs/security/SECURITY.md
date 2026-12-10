@@ -1,0 +1,234 @@
+# Security, Privacy and Threat Model
+
+- **Status:** Engineering review complete, product-owner acceptance pending
+- **Date:** 2026-12-10
+- **Scope:** DocuFlow AI Release 1 codebase and local/demo deployment model
+- **Related:** Master plan §14, ADR-0002, ADR-0004, ADR-0007, ADR-0008, ADR-0010
+
+This document is a threat model and implementation checklist, not a certification. It does not
+claim legal compliance, penetration-test completion or production readiness.
+
+## Assets
+
+| Asset | Sensitivity |
+|---|---|
+| Original invoice PDFs/images | Customer business data, potentially personal data |
+| Extracted invoice fields and line items | Financial data |
+| AI/OCR prompts and provider responses | May contain document content; raw responses are not stored |
+| Sessions, password hashes, CSRF tokens | Authentication material |
+| Integration signing secrets and callback secret | Automation credentials |
+| Approval decisions, field changes, audit/outbox/execution records | Business and accountability records |
+| Encryption keys, database credentials, provider keys | Infrastructure secrets |
+
+## Trust boundaries
+
+```text
+Browser (untrusted input, session cookie)
+  -> Next.js web (no business authorization; same-origin proxy)
+  -> FastAPI API (authorization authority)
+  -> PostgreSQL (source of truth)
+  -> Object storage (private originals)
+  -> Worker (jobs + outbox)
+  -> AI/OCR provider (external processor)
+  -> n8n sandbox (external automation)
+  -> DocuFlow callback endpoint (HMAC-authenticated)
+```
+
+Uploaded document text and AI output are always treated as untrusted data. AI never makes approval
+or external-action decisions.
+
+## Threat model and controls
+
+| # | Threat | Current controls | Residual risk / next action |
+|---|---|---|---|
+| 1 | Cross-tenant data exposure | Organization-scoped dependencies; every org/document query scoped by membership; cross-org resources return `404`; unique org/member constraints; automated cross-tenant tests | App-level scoping only; no PostgreSQL row-level security. Task 5.3 expands the IDOR matrix. |
+| 2 | Malicious file upload | Extension + declared MIME + magic-byte checks; 10 MB and 25-page limits; random private keys; PyMuPDF parsing in a worker thread; no public bucket | No malware scanner, parser sandbox or image-dimension limits. Must be closed before arbitrary public demo uploads (5.2/5.4/5.8). |
+| 3 | Prompt injection in documents | Explicit extraction-only system prompts; document text delimited and labelled untrusted; no tools/functions; Pydantic schema validation; AI never approves or triggers actions | Provider/model behavior can still be manipulated; evaluation/red-team coverage is task 5.5. |
+| 4 | Webhook spoofing/replay | HMAC-SHA256 over version/timestamp/raw body; constant-time verification; ±300 s replay window; stable event IDs; duplicate callback idempotency; authenticated callback route outside CSRF | No separate callback secret/rotation overlap; n8n dedup uses static data and can race. Tasks 4.4/4.5/4.7; rotation remains future work. |
+| 5 | Credential leakage | Secrets only server-side; integration config AES-GCM encrypted; masked API responses; JSON log allowlist; httpx request logging suppressed; `.env` git-ignored | Key rotation/rewrap not implemented; no external secrets manager integration. |
+| 6 | Brute force/abuse | Login/registration/upload sliding-window limits; generic auth errors; upload size/page caps | Limits are in-process and per worker; process/retry/revalidate/review/integration/callback routes lack dedicated limits and quotas. Task 5.2. |
+| 7 | Data loss | PostgreSQL transactions; object storage writes before commit with best-effort cleanup; outbox/execution records persisted | No encrypted off-server backups or restore drill (6.3); no retention/deletion policy (5.8). |
+| 8 | Session theft / CSRF | Opaque server-side sessions; HttpOnly session cookie; Secure in production; SameSite=Lax; double-submit CSRF on unsafe API routes; session revocation/logout-all | No device management, MFA or anomaly detection. ADR-0002 scope. |
+| 9 | SSRF via integration test/dispatch | Production requires HTTPS and rejects literal private/loopback IPs; URL credentials rejected; timeouts; no redirects | Hostname DNS rebinding/internal-host resolution is not blocked; no outbound allowlist. Tighten before untrusted integration administration (5.2). |
+| 10 | Unauthorized approval / bypass | `documents.decide` enforced in route dependency and service; document row lock + version checks; submit/decide permission split; callbacks only update `workflow_executions`; approval/outbox atomic | Owner/Admin can decide by design; no separation-of-duties policy yet. Reviewer/approver assignment is not implemented. |
+| 11 | AI or automation mutates approval | AI path has no approval code; callbacks cannot touch documents/approvals; automation failure leaves approval unchanged | Integration/credential compromise could send events elsewhere; outbound allowlist and HMAC rotation remain future. |
+| 12 | Log/data leakage | Structured JSON allowlist; no document text/provider raw output in logs; sanitized errors; callback summaries allowlisted; no stack traces to clients | Third-party AI/OCR provider retention/training terms are not yet documented (5.8). |
+| 13 | Supply-chain/dependency risk | Lockfiles (`uv.lock`, `package-lock.json`); pinned major versions; mocked provider tests | `pip-audit`/`npm audit` and secret scanning are task 5.7. |
+| 14 | Demo misuse / real side effects (master §14) | Demo mode/sessions not implemented; no deployment; n8n actions are sandbox-only; no email/payment integrations | **Public arbitrary demo uploads are blocked by policy, not code.** Task 5.4 must add demo sessions, quotas, cleanup and isolated fixtures before exposing a public upload demo. |
+
+## Authentication and authorization model
+
+- Passwords hashed with Argon2id via `pwdlib`; opaque session tokens are stored server-side and sent
+  in an HttpOnly cookie.
+- Unsafe `/api/v1` routes require the `X-CSRF-Token` header matching the readable CSRF cookie.
+- Authorization is enforced by FastAPI dependencies and repeated in services for review actions.
+- Organization membership and document ownership are resolved server-side. The active-organization
+  cookie is a UI hint only.
+- Cross-tenant resources return `404` rather than confirming existence.
+- Frontend guards are UX only; they are not a security control.
+
+## Route-by-route authorization checklist
+
+Legend: **Public** = no session required; **Auth** = valid session; **CSRF** applies to all routes
+under `/api/v1` except the HMAC callback. `Org*` and `Document*` dependencies resolve membership or
+document ownership and return `404` when the resource is not visible.
+
+### Operations and authentication
+
+| Method | Path | Auth | Permission / protection | Tenant scope |
+|---|---|---|---|---|
+| GET | `/health` | Public | Liveness only | n/a |
+| GET | `/ready` | Public | DB readiness; 503 if down | n/a |
+| GET | `/version` | Public | Name/version/environment only | n/a |
+| GET | `/auth/csrf` | Public | Issues/rotates CSRF cookie | n/a |
+| POST | `/auth/register` | Public | IP rate limit + CSRF | n/a |
+| POST | `/auth/login` | Public | IP+email rate limit + CSRF | n/a |
+| POST | `/auth/logout` | Auth | Revokes current session + CSRF | Self |
+| POST | `/auth/logout-all` | Auth | Revokes all user sessions + CSRF | Self |
+| GET | `/users/me` | Auth | Self only | Self |
+
+### Organizations, members and queues
+
+| Method | Path | Auth | Permission | Tenant scope |
+|---|---|---|---|---|
+| GET | `/organizations` | Auth | Member of returned orgs only | User's memberships |
+| POST | `/organizations` | Auth | Authenticated user; creator becomes owner | New org |
+| GET | `/organizations/current` | Auth | Active-org cookie membership check | Cookie org |
+| GET | `/organizations/{id}` | Auth | `organization.read` | Path org |
+| PATCH | `/organizations/{id}` | Auth | `organization.manage` | Path org |
+| GET | `/organizations/{id}/members` | Auth | `members.read` | Path org |
+| POST | `/organizations/{id}/switch` | Auth | `organization.read` membership check | Path org |
+| GET | `/organizations/{id}/approvals` | Auth | `documents.decide` | Path org |
+| GET | `/organizations/{id}/audit-logs` | Auth | `audit.read` | Path org |
+
+### Documents, invoices and review
+
+| Method | Path | Auth | Permission | Tenant scope |
+|---|---|---|---|---|
+| GET | `/organizations/{id}/documents` | Auth | `documents.read` | Path org |
+| POST | `/organizations/{id}/documents` | Auth | `documents.upload` + upload rate limit | Path org |
+| GET | `/documents/{id}` | Auth | `documents.read` via document context | Document org |
+| GET | `/documents/{id}/content` | Auth | `documents.read`; inline preview option | Document org |
+| POST | `/documents/{id}/download-url` | Auth | `documents.read` before URL generation | Document org |
+| GET | `/documents/{id}/extractions` | Auth | `documents.read` | Document org |
+| GET | `/documents/{id}/validation` | Auth | `documents.read` | Document org |
+| POST | `/documents/{id}/revalidate` | Auth | `documents.process` | Document org |
+| GET | `/documents/{id}/invoice` | Auth | `documents.read` | Document org |
+| PATCH | `/documents/{id}/invoice` | Auth | `documents.edit`; row lock + version | Document org |
+| POST | `/documents/{id}/process` | Auth | `documents.process` | Document org |
+| POST | `/documents/{id}/retry` | Auth | `documents.process` | Document org |
+| POST | `/documents/{id}/submit-for-approval` | Auth | `documents.submit` + version | Document org |
+| POST | `/documents/{id}/approve` | Auth | `documents.decide` + version | Document org |
+| POST | `/documents/{id}/reject` | Auth | `documents.decide` + version | Document org |
+
+### Automation
+
+| Method | Path | Auth | Permission / protection | Tenant scope |
+|---|---|---|---|---|
+| GET | `/organizations/{id}/integrations` | Auth | `integrations.read` | Path org |
+| POST | `/organizations/{id}/integrations` | Auth | `integrations.manage` | Path org |
+| GET | `/organizations/{id}/integrations/{integration_id}` | Auth | `integrations.read`; integration scoped to org | Path org |
+| PATCH | `/organizations/{id}/integrations/{integration_id}` | Auth | `integrations.manage` | Path org |
+| POST | `/organizations/{id}/integrations/{integration_id}/test` | Auth | `integrations.manage`; outbound URL policy | Path org |
+| GET | `/organizations/{id}/automation/executions` | Auth | `integrations.read` | Path org |
+| GET | `/organizations/{id}/automation/executions/{execution_id}` | Auth | `integrations.read` | Path org |
+| POST | `/organizations/{id}/automation/executions/{execution_id}/retry` | Auth | `integrations.manage`; failure state + audit | Path org |
+| POST | `/automation/callbacks/n8n` | HMAC | Signature + ±300 s timestamp; no browser session/CSRF | Execution/event/integration cross-check |
+
+## Tenant-isolation review
+
+| Control | Status |
+|---|---|
+| Organization id resolved from path, not trusted body | Yes |
+| Membership role checked on every org-scoped route | Yes |
+| Document routes resolve document then check membership | Yes |
+| Cross-org resources return `404` | Yes (covered by automated tests) |
+| Integration/execution queries scoped by organization | Yes |
+| Callback verifies execution ↔ event ↔ integration organization | Yes |
+| PostgreSQL RLS | Not implemented; residual risk |
+| Object storage keys are random and private | Yes; production R2 required |
+
+## Files, uploads and provider handling
+
+- Upload validation: extension, declared MIME, magic bytes, size, pages; checksum stored.
+- Original files are private; no storage key is returned; downloads are authorized.
+- Raw AI provider responses are not stored; only normalized invoice fields and sanitized run
+  metadata.
+- PyMuPDF is AGPL/commercial licensing-sensitive and runs in a worker thread, not a sandbox.
+- Malware scanning, parser isolation and image-dimension limits are not implemented; they block a
+  public arbitrary-upload demo.
+
+## Secrets and encryption
+
+| Secret | Storage |
+|---|---|
+| Session token | Opaque random; server-side hash; HttpOnly cookie |
+| CSRF token | Readable double-submit cookie |
+| Password | Argon2id hash |
+| Integration signing secret | AES-256-GCM ciphertext; key from environment |
+| Database/provider keys | Environment; `.env` git-ignored |
+| Callback secret | Reuses integration signing secret (no separate secret yet) |
+
+- API responses expose only masked webhook paths and fixed secret indicators.
+- `httpx` request logging is suppressed to avoid webhook path leakage.
+- Secret rotation/overlap windows are not implemented for integration keys or webhook secrets.
+
+## Logging and error handling
+
+- Structured JSON logs use an allowlisted extra-field set.
+- Client errors use stable codes/messages; no stack traces, SQL, provider secrets or document text.
+- Callback summaries are allowlisted and truncated.
+- Residual risk: operational logs may still contain request paths (not secret in current routes);
+  n8n/provider logs are outside this repository’s control.
+
+## Demo safety
+
+- No public deployment exists.
+- Product policy: **no arbitrary public demo uploads** until abuse controls, malware scanning and
+  cost controls are implemented.
+- Demo sessions, quotas, isolated namespace, prepared fixtures and cleanup are **not implemented**
+  (task 5.4).
+- n8n sandbox actions are simulated; no real email, payment or accounting calls are configured.
+
+## Verification evidence
+
+Security-relevant automated coverage:
+
+| Area | Test files |
+|---|---|
+| Auth, CSRF, sessions, rate limits | `test_auth.py`, `test_errors.py`, `test_permissions.py` |
+| Cross-tenant documents/downloads | `test_uploads.py`, `test_document_reads.py` |
+| Validation/invoice/review authorization | `test_validation_routes.py`, `test_invoice_routes.py`, `test_review_routes.py` |
+| Integrations/executions | `test_integration_routes.py`, `test_execution_history_routes.py` |
+| Webhook failures/replay/approval immutability | `test_outbox_dispatcher.py`, `test_workflow_callbacks.py`, `test_failure_scenarios.py` |
+| n8n signature/dedup logic | `n8n/tests/wf-01-verification.test.mjs` |
+
+Run:
+
+```bash
+cd apps/api && uv run pytest
+cd ../.. && npm test && npm run test:n8n
+```
+
+## Residual risks blocking public deployment
+
+1. No malware scanning/parser isolation for arbitrary uploads.
+2. In-process-only rate limits and missing quotas on several action routes.
+3. No demo isolation/session quotas/cleanup.
+4. No retention/deletion tooling or privacy notice.
+5. No encrypted backups/restore drill.
+6. DNS-rebinding/SSRF hardening for integration URLs.
+7. Webhook/integration secret rotation overlap.
+8. No dependency/secret scanning run yet.
+
+## Review sign-off
+
+| Review item | Reviewer | Date | Result |
+|---|---|---|---|
+| Threat model and controls | Implementation agent | 2026-12-10 | Complete |
+| Route-by-route authorization review | Implementation agent | 2026-12-10 | Complete |
+| Cross-tenant test evidence review | Implementation agent | 2026-12-10 | Complete for implemented routes |
+| Product-owner security acceptance | Pending | — | Required before any public deployment |
+
+This sign-off covers engineering review of the current code only. It does not replace a penetration
+test, legal/privacy review or production security assessment.
