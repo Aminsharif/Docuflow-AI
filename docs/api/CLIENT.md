@@ -66,6 +66,7 @@ const integrations = await api.integrations.list(created.id);
 | `approvals` | `list` |
 | `activity` | `list` |
 | `integrations` | `list`, `get`, `create`, `update`, `test` |
+| `executions` | `list`, `get`, `retry` |
 
 | Config | Default | Purpose |
 |---|---|---|
@@ -101,7 +102,8 @@ npm run test --workspace @docuflow/api-client
 
 Covered: current-user request, CSRF bootstrap and header injection, error-envelope mapping,
 204 handling, validation messaging, network-failure mapping, list filters, invoice PATCH,
-review decisions, extraction history, approvals filters, audit filters and integration creation.
+review decisions, extraction history, approvals filters, audit filters, integration creation and
+execution retry.
 
 ## Known limitations
 

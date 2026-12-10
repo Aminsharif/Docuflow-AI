@@ -24,6 +24,8 @@ export type Integration = Schemas["IntegrationResponse"];
 export type IntegrationList = Schemas["IntegrationListResponse"];
 export type IntegrationCreateInput = Schemas["IntegrationCreate"];
 export type IntegrationUpdateInput = Schemas["IntegrationUpdate"];
+export type WorkflowExecution = Schemas["WorkflowExecutionResponse"];
+export type WorkflowExecutionList = Schemas["WorkflowExecutionListResponse"];
 
 export type OrganizationRole = "owner" | "admin" | "reviewer" | "approver" | "viewer";
 
@@ -114,6 +116,20 @@ export interface AuditLogQuery {
   offset?: number;
 }
 
+export interface ExecutionListQuery {
+  status?:
+    | "pending"
+    | "dispatched"
+    | "running"
+    | "succeeded"
+    | "failed"
+    | "timed_out"
+    | "retry_scheduled";
+  integration_id?: string;
+  limit?: number;
+  offset?: number;
+}
+
 export interface ApiClient {
   auth: {
     me: () => Promise<User>;
@@ -193,6 +209,20 @@ export interface ApiClient {
       organizationId: string,
       integrationId: string,
     ) => Promise<Integration>;
+  };
+  executions: {
+    list: (
+      organizationId: string,
+      query?: ExecutionListQuery,
+    ) => Promise<WorkflowExecutionList>;
+    get: (
+      organizationId: string,
+      executionId: string,
+    ) => Promise<WorkflowExecution>;
+    retry: (
+      organizationId: string,
+      executionId: string,
+    ) => Promise<WorkflowExecution>;
   };
 }
 
@@ -446,6 +476,29 @@ export function createApiClient(config: ApiClientConfig = {}): ApiClient {
       test: (organizationId, integrationId) =>
         request<Integration>(
           `/organizations/${encodeURIComponent(organizationId)}/integrations/${encodeURIComponent(integrationId)}/test`,
+          { method: "POST" },
+        ),
+    },
+    executions: {
+      list: (organizationId, query) =>
+        request<WorkflowExecutionList>(
+          `/organizations/${encodeURIComponent(organizationId)}/automation/executions`,
+          {
+            query: {
+              status: query?.status,
+              integration_id: query?.integration_id,
+              limit: query?.limit,
+              offset: query?.offset,
+            },
+          },
+        ),
+      get: (organizationId, executionId) =>
+        request<WorkflowExecution>(
+          `/organizations/${encodeURIComponent(organizationId)}/automation/executions/${encodeURIComponent(executionId)}`,
+        ),
+      retry: (organizationId, executionId) =>
+        request<WorkflowExecution>(
+          `/organizations/${encodeURIComponent(organizationId)}/automation/executions/${encodeURIComponent(executionId)}/retry`,
           { method: "POST" },
         ),
     },

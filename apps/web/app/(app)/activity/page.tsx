@@ -31,6 +31,7 @@ const ACTIONS = [
   { value: "document.submitted_for_approval", label: "Submitted for approval" },
   { value: "document.approved", label: "Approved" },
   { value: "document.rejected", label: "Rejected" },
+  { value: "workflow.retry_requested", label: "Workflow retry requested" },
 ];
 
 export default function ActivityPage() {

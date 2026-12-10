@@ -13,6 +13,7 @@ from app.api.v1.routes import (
     audit,
     auth,
     documents,
+    executions,
     extractions,
     integrations,
     invoices,
@@ -36,3 +37,4 @@ api_router.include_router(extractions.router)
 api_router.include_router(approvals.router)
 api_router.include_router(audit.router)
 api_router.include_router(integrations.router)
+api_router.include_router(executions.router)

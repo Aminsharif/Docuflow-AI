@@ -24,4 +24,6 @@ export type {
   User,
   ValidationFinding,
   ValidationReport,
+  WorkflowExecution,
+  WorkflowExecutionList,
 } from "@docuflow/api-client";

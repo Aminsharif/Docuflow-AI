@@ -17,6 +17,7 @@ export {
   type DownloadUrl,
   type ExtractionRun,
   type ExtractionRunList,
+  type ExecutionListQuery,
   type Integration,
   type IntegrationCreateInput,
   type IntegrationList,
@@ -33,4 +34,6 @@ export {
   type User,
   type ValidationFinding,
   type ValidationReport,
+  type WorkflowExecution,
+  type WorkflowExecutionList,
 } from "./client";

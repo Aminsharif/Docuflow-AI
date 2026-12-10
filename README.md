@@ -15,8 +15,8 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 > **Status:** Phase 0 (discovery), Phase 1 (foundation), Phase 2 (document processing) and
 > Phase 3 (validation, review and approval) are complete. Phase 4 (n8n automation) is in progress:
 > encrypted integration configuration, durable outbox dispatch, HMAC-signed deliveries,
-> retry/dead-letter handling, the WF-01 sandbox workflow and authenticated callback execution
-> tracking are implemented.
+> retry/dead-letter handling, the WF-01 sandbox workflow, authenticated callbacks, execution
+> tracking and manual retry APIs are implemented.
 > The API skeleton (`apps/api`) runs with health/readiness/version endpoints, PostgreSQL
 > models, Alembic migrations, cookie-session authentication with Argon2id and CSRF, and
 > organizations with server-side role-based access. The web app (`apps/web`) provides
@@ -33,7 +33,7 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 > idempotent retries. Approval decisions also write an audit entry and an outbox event in the same
 > transaction.
 > **Live OpenAI calls have not been made; tests use mocked providers.**
-> Authenticated callbacks and workflow execution tracking are implemented. Execution history UI,
+> Authenticated callbacks, execution history and manual retry are implemented. Execution UI,
 > workflow activation and customer workflows do not exist yet. Nothing has been deployed. No
 > accuracy, customer, savings or production claims are made.
 
@@ -210,6 +210,7 @@ not installed.
 | [`docs/api/ACTIVITY.md`](docs/api/ACTIVITY.md) | Audit timeline API and roles |
 | [`docs/api/INTEGRATIONS.md`](docs/api/INTEGRATIONS.md) | Encrypted integration configuration and tests |
 | [`docs/api/CALLBACKS.md`](docs/api/CALLBACKS.md) | Authenticated n8n callbacks and execution states |
+| [`docs/api/EXECUTIONS.md`](docs/api/EXECUTIONS.md) | Workflow execution history, filters and manual retry |
 | [`docs/api/REVIEWS.md`](docs/api/REVIEWS.md) | Submit, approve/reject and review role matrix |
 | [`docs/api/VALIDATION.md`](docs/api/VALIDATION.md) | Stored validation findings and revalidation |
 | [`docs/architecture/FRONTEND.md`](docs/architecture/FRONTEND.md) | Next.js structure, auth flow and testing |

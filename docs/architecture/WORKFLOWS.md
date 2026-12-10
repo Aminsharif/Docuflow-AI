@@ -34,9 +34,19 @@ the browser session/CSRF router. See [`../api/CALLBACKS.md`](../api/CALLBACKS.md
 ## Isolation
 
 - Callbacks update only the execution row.
-- Documents, invoices, approvals and outbox payloads are untouched.
+- Documents, invoices, approvals and outbox payloads are untouched by callbacks.
 - Response summaries are allowlisted and sanitized before persistence.
 - Replayed terminal callbacks are idempotent; conflicting outcomes are rejected.
+
+## History and retry
+
+`GET /organizations/{org}/automation/executions` lists executions with pagination and filters;
+detail returns one execution. Both require `integrations.read`.
+
+`POST …/{execution_id}/retry` requires `integrations.manage` and is allowed only for `failed` or
+`timed_out` executions. It reuses the original outbox event ID, resets the event to `pending` and
+records `workflow.retry_requested` in the audit log. The execution becomes `retry_scheduled` and
+the dispatcher processes it normally. Document approval state is never changed.
 
 ## Configuration
 
@@ -45,7 +55,7 @@ signing secret and outbox dispatcher settings.
 
 ## Not implemented yet
 
-- Execution listing/detail and retry endpoints (task 4.6).
+- Execution UI.
 - Automatic timeout reaper.
 - Callback IP allowlists and rate limiting.
 - Outbox/execution retention and pruning.

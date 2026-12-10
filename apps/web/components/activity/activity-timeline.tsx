@@ -10,6 +10,7 @@ const ACTION_LABELS: Record<string, string> = {
   "document.submitted_for_approval": "Submitted for approval",
   "document.approved": "Approved",
   "document.rejected": "Rejected",
+  "workflow.retry_requested": "Workflow retry requested",
 };
 
 function actionLabel(action: string): string {
@@ -18,10 +19,11 @@ function actionLabel(action: string): string {
 
 function actionVariant(
   action: string,
-): "success" | "destructive" | "secondary" | "outline" {
+): "success" | "destructive" | "secondary" | "warning" | "outline" {
   if (action === "document.approved") return "success";
   if (action === "document.rejected") return "destructive";
   if (action === "document.submitted_for_approval") return "secondary";
+  if (action === "workflow.retry_requested") return "warning";
   return "outline";
 }
 

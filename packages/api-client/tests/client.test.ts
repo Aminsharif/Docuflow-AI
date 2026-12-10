@@ -266,4 +266,25 @@ describe("createApiClient", () => {
       name: "Sandbox",
     });
   });
+
+  it("retries an execution with CSRF protection", async () => {
+    document.cookie = `${CSRF_COOKIE}=csrf-token-123; path=/`;
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const fetchImpl = fetchMock(async (input, init) => {
+      const url = String(input);
+      calls.push({ url, init });
+      if (url.endsWith("/auth/csrf")) {
+        return jsonResponse({ csrf_token: "csrf-token-123" });
+      }
+      return jsonResponse({ id: "execution-1", status: "retry_scheduled" });
+    });
+    const api = createApiClient({ fetchImpl });
+
+    await api.executions.retry("org-1", "execution-1");
+
+    expect(calls[1]?.url).toBe(
+      "/api/v1/organizations/org-1/automation/executions/execution-1/retry",
+    );
+    expect(calls[1]?.init?.method).toBe("POST");
+  });
 });
