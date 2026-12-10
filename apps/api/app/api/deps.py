@@ -180,6 +180,14 @@ OrgAuditRead = Annotated[
     OrganizationContext,
     Depends(require_org_permission(Permission.AUDIT_READ)),
 ]
+OrgIntegrationsRead = Annotated[
+    OrganizationContext,
+    Depends(require_org_permission(Permission.INTEGRATIONS_READ)),
+]
+OrgIntegrationsManage = Annotated[
+    OrganizationContext,
+    Depends(require_org_permission(Permission.INTEGRATIONS_MANAGE)),
+]
 
 
 @dataclass(frozen=True)

@@ -66,6 +66,8 @@ def configure_logging(settings: Settings) -> None:
     """Install the JSON handler once and apply the configured level."""
     root = logging.getLogger()
     root.setLevel(settings.log_level)
+    # httpx logs full request URLs at INFO; integration webhook paths can carry tokens.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
 
     if not any(isinstance(handler.formatter, JsonFormatter) for handler in root.handlers):
         handler = logging.StreamHandler(sys.stdout)

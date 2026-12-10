@@ -238,4 +238,32 @@ describe("createApiClient", () => {
       api.activity.list("org-1", { action: "document.approved", limit: 20 }),
     ).resolves.toMatchObject({ total: 0 });
   });
+
+  it("creates an integration with CSRF protection", async () => {
+    document.cookie = `${CSRF_COOKIE}=csrf-token-123; path=/`;
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const fetchImpl = fetchMock(async (input, init) => {
+      const url = String(input);
+      calls.push({ url, init });
+      if (url.endsWith("/auth/csrf")) {
+        return jsonResponse({ csrf_token: "csrf-token-123" });
+      }
+      return jsonResponse({ id: "integration-1", status: "unverified" });
+    });
+    const api = createApiClient({ fetchImpl });
+
+    await api.integrations.create("org-1", {
+      type: "n8n",
+      name: "Sandbox",
+      webhook_url: "https://n8n.example.com/webhook/token",
+      signing_secret: "a-signing-secret-value",
+    });
+
+    expect(calls[1]?.url).toBe("/api/v1/organizations/org-1/integrations");
+    expect(calls[1]?.init?.method).toBe("POST");
+    expect(JSON.parse(String(calls[1]?.init?.body))).toMatchObject({
+      type: "n8n",
+      name: "Sandbox",
+    });
+  });
 });

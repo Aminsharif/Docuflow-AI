@@ -303,8 +303,29 @@ transaction. Dispatch is implemented in Phase 4.
 
 Index: `(status, available_at)`.
 
-`integrations`, `workflow_executions` and `demo_sessions` are introduced in Phases 3–4. Money
-columns will use `NUMERIC(18,4)` per ADR-0006.
+## Phase 4 tables
+
+### `integrations`
+
+Added by migration `9e3ec75a6143` (Phase 4.1). Organization-scoped n8n connection configuration
+with encrypted secrets.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | UUID | PK |
+| `organization_id` | UUID | FK → organizations, CASCADE |
+| `type` | varchar(50) | `n8n` (CHECK) |
+| `name` | varchar(100) | Unique per organization |
+| `encrypted_config_reference` | text | AES-GCM ciphertext of webhook URL and signing secret |
+| `status` | varchar(20) | `unverified`, `active`, `error`, `disabled` (CHECK) |
+| `last_tested_at` | timestamptz | Last connection test |
+| `last_test_error` | varchar(500) | Sanitized failure summary, never a secret |
+| `created_at`, `updated_at` | timestamptz | UTC |
+
+Unique: `(organization_id, name)`.
+
+`workflow_executions` and `demo_sessions` are introduced later in Phases 4–5. Money columns will
+use `NUMERIC(18,4)` per ADR-0006.
 
 ## Local setup
 
@@ -335,5 +356,5 @@ uv run alembic revision --autogenerate -m "describe change"
 
 ## Deferred tables
 
-`integrations`, `workflow_executions` and `demo_sessions` are introduced in Phases 3–4. Money
-columns will use `NUMERIC(18,4)` per ADR-0006.
+`workflow_executions` and `demo_sessions` are introduced in Phases 4–5. Money columns will use
+`NUMERIC(18,4)` per ADR-0006.

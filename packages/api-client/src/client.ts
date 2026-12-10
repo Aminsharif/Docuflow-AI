@@ -20,6 +20,10 @@ export type ApprovalQueueItem = Schemas["ApprovalQueueItem"];
 export type ApprovalQueue = Schemas["ApprovalQueueResponse"];
 export type AuditLogItem = Schemas["AuditLogItem"];
 export type AuditLogList = Schemas["AuditLogListResponse"];
+export type Integration = Schemas["IntegrationResponse"];
+export type IntegrationList = Schemas["IntegrationListResponse"];
+export type IntegrationCreateInput = Schemas["IntegrationCreate"];
+export type IntegrationUpdateInput = Schemas["IntegrationUpdate"];
 
 export type OrganizationRole = "owner" | "admin" | "reviewer" | "approver" | "viewer";
 
@@ -172,6 +176,23 @@ export interface ApiClient {
       organizationId: string,
       query?: AuditLogQuery,
     ) => Promise<AuditLogList>;
+  };
+  integrations: {
+    list: (organizationId: string) => Promise<IntegrationList>;
+    get: (organizationId: string, integrationId: string) => Promise<Integration>;
+    create: (
+      organizationId: string,
+      input: IntegrationCreateInput,
+    ) => Promise<Integration>;
+    update: (
+      organizationId: string,
+      integrationId: string,
+      input: IntegrationUpdateInput,
+    ) => Promise<Integration>;
+    test: (
+      organizationId: string,
+      integrationId: string,
+    ) => Promise<Integration>;
   };
 }
 
@@ -401,6 +422,31 @@ export function createApiClient(config: ApiClientConfig = {}): ApiClient {
               offset: query?.offset,
             },
           },
+        ),
+    },
+    integrations: {
+      list: (organizationId) =>
+        request<IntegrationList>(
+          `/organizations/${encodeURIComponent(organizationId)}/integrations`,
+        ),
+      get: (organizationId, integrationId) =>
+        request<Integration>(
+          `/organizations/${encodeURIComponent(organizationId)}/integrations/${encodeURIComponent(integrationId)}`,
+        ),
+      create: (organizationId, input) =>
+        request<Integration>(
+          `/organizations/${encodeURIComponent(organizationId)}/integrations`,
+          { method: "POST", body: input },
+        ),
+      update: (organizationId, integrationId, input) =>
+        request<Integration>(
+          `/organizations/${encodeURIComponent(organizationId)}/integrations/${encodeURIComponent(integrationId)}`,
+          { method: "PATCH", body: input },
+        ),
+      test: (organizationId, integrationId) =>
+        request<Integration>(
+          `/organizations/${encodeURIComponent(organizationId)}/integrations/${encodeURIComponent(integrationId)}/test`,
+          { method: "POST" },
         ),
     },
   };

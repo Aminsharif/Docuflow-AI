@@ -18,6 +18,8 @@ class Permission(StrEnum):
     DOCUMENTS_DECIDE = "documents.decide"
     DOCUMENTS_PROCESS = "documents.process"
     AUDIT_READ = "audit.read"
+    INTEGRATIONS_READ = "integrations.read"
+    INTEGRATIONS_MANAGE = "integrations.manage"
 
 
 _ALL_ORGANIZATION_PERMISSIONS = frozenset(
@@ -33,6 +35,8 @@ _ALL_ORGANIZATION_PERMISSIONS = frozenset(
         Permission.DOCUMENTS_DECIDE,
         Permission.DOCUMENTS_PROCESS,
         Permission.AUDIT_READ,
+        Permission.INTEGRATIONS_READ,
+        Permission.INTEGRATIONS_MANAGE,
     }
 )
 

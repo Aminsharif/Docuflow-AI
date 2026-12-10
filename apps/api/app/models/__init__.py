@@ -5,6 +5,7 @@ from app.models.audit import AuditLog
 from app.models.document import Document
 from app.models.field_change import FieldChange
 from app.models.idempotency import IdempotencyKey
+from app.models.integration import Integration
 from app.models.invitation import Invitation
 from app.models.invoice import ExtractionRun, Invoice, InvoiceItem
 from app.models.job import Job
@@ -22,6 +23,7 @@ __all__ = [
     "ExtractionRun",
     "FieldChange",
     "IdempotencyKey",
+    "Integration",
     "Invitation",
     "Invoice",
     "InvoiceItem",

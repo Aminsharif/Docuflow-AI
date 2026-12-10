@@ -14,6 +14,7 @@ from app.api.v1.routes import (
     auth,
     documents,
     extractions,
+    integrations,
     invoices,
     operations,
     organizations,
@@ -34,3 +35,4 @@ api_router.include_router(reviews.router)
 api_router.include_router(extractions.router)
 api_router.include_router(approvals.router)
 api_router.include_router(audit.router)
+api_router.include_router(integrations.router)

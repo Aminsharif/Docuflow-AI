@@ -12,9 +12,10 @@ upload -> AI extraction -> deterministic validation -> human review/edit
        -> human approval/rejection -> signed n8n automation -> execution history + audit trail
 ```
 
-> **Status:** Phase 0 (discovery), Phase 1 (foundation) and Phase 2 (document processing) are
-> complete. Phase 3 (validation, review and approval) is in progress: the deterministic validation
-> engine, persisted findings and validation API are implemented.
+> **Status:** Phase 0 (discovery), Phase 1 (foundation), Phase 2 (document processing) and
+> Phase 3 (validation, review and approval) are complete. Phase 4 (n8n automation) is in progress:
+> organization integration configuration with encrypted secrets and a safe connection test is
+> implemented.
 > The API skeleton (`apps/api`) runs with health/readiness/version endpoints, PostgreSQL
 > models, Alembic migrations, cookie-session authentication with Argon2id and CSRF, and
 > organizations with server-side role-based access. The web app (`apps/web`) provides
@@ -206,6 +207,7 @@ not installed.
 | [`docs/api/INVOICES.md`](docs/api/INVOICES.md) | Invoice read/edit, concurrency and field history |
 | [`docs/api/APPROVALS.md`](docs/api/APPROVALS.md) | Approvals queue filters and pagination |
 | [`docs/api/ACTIVITY.md`](docs/api/ACTIVITY.md) | Audit timeline API and roles |
+| [`docs/api/INTEGRATIONS.md`](docs/api/INTEGRATIONS.md) | Encrypted integration configuration and tests |
 | [`docs/api/REVIEWS.md`](docs/api/REVIEWS.md) | Submit, approve/reject and review role matrix |
 | [`docs/api/VALIDATION.md`](docs/api/VALIDATION.md) | Stored validation findings and revalidation |
 | [`docs/architecture/FRONTEND.md`](docs/architecture/FRONTEND.md) | Next.js structure, auth flow and testing |
@@ -216,6 +218,7 @@ not installed.
 | [`docs/architecture/AI_EXTRACTION.md`](docs/architecture/AI_EXTRACTION.md) | Invoice schema, OCR/LLM adapters and provider safety |
 | [`docs/architecture/VALIDATION.md`](docs/architecture/VALIDATION.md) | Deterministic validation rules, severity and finding contract |
 | [`docs/architecture/OUTBOX.md`](docs/architecture/OUTBOX.md) | Atomic decision, audit log and outbox events |
+| [`docs/architecture/INTEGRATIONS.md`](docs/architecture/INTEGRATIONS.md) | Integration secrets, encryption, masking and test connections |
 | [`docs/deployment/LOCAL_DEVELOPMENT.md`](docs/deployment/LOCAL_DEVELOPMENT.md) | Compose and native local workflows |
 | [`docs/testing/CI.md`](docs/testing/CI.md) | GitHub Actions jobs, contract drift and gaps |
 

@@ -70,6 +70,9 @@ class Settings(BaseSettings):
     job_retry_max_seconds: int = Field(default=300, gt=0)
     validation_max_results: int = Field(default=500, ge=50, le=5000)
 
+    integration_encryption_key: str | None = None
+    integration_test_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
+
     max_upload_mb: int = Field(default=10, gt=0, le=50)
     max_pages: int = Field(default=25, gt=0, le=100)
     max_extracted_text_chars: int = Field(default=200_000, gt=0, le=2_000_000)

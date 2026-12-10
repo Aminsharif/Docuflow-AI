@@ -16,3 +16,4 @@ export const reviewsApi = client.reviews;
 export const extractionsApi = client.extractions;
 export const approvalsApi = client.approvals;
 export const activityApi = client.activity;
+export const integrationsApi = client.integrations;

@@ -34,6 +34,8 @@ services:
       STORAGE_BACKEND: local
       LOCAL_STORAGE_PATH: /data/storage
       DEMO_MODE: "true"
+      INTEGRATION_ENCRYPTION_KEY: ${INTEGRATION_ENCRYPTION_KEY:-}
+      INTEGRATION_TEST_TIMEOUT_SECONDS: "10"
     command: >
       sh -c "alembic upgrade head &&
              uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --no-access-log"
@@ -72,6 +74,8 @@ services:
       LOG_LEVEL: INFO
       STORAGE_BACKEND: local
       LOCAL_STORAGE_PATH: /data/storage
+      INTEGRATION_ENCRYPTION_KEY: ${INTEGRATION_ENCRYPTION_KEY:-}
+      INTEGRATION_TEST_TIMEOUT_SECONDS: "10"
     command: ["python", "-m", "app.workers.runner"]
     volumes:
       - ./apps/api/app:/app/app
