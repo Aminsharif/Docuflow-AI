@@ -34,9 +34,10 @@ Defined once in `app/domain/roles.py` and enforced by FastAPI dependencies, not 
 | `members.manage` | Yes | Yes | No | No | No |
 | `documents.upload` | Yes | Yes | Yes | Yes | No |
 | `documents.read` | Yes | Yes | Yes | Yes | Yes |
+| `documents.process` | Yes | Yes | Yes | Yes | No |
 
-Document-specific permissions (upload, edit, approve, automation, audit) are added with those
-features. An unknown or missing role grants nothing.
+Document-specific permissions (edit, approve, automation, audit) are added with those features.
+An unknown or missing role grants nothing.
 
 ## Tenant isolation behaviour
 

@@ -29,7 +29,7 @@ async def clean_document_tables(
         async with engine.begin() as connection:
             await connection.execute(
                 text(
-                    "TRUNCATE TABLE documents, invitations, organization_members, "
+                    "TRUNCATE TABLE documents, jobs, invitations, organization_members, "
                     "sessions, users, organizations RESTART IDENTITY CASCADE"
                 )
             )
@@ -66,7 +66,7 @@ async def test_list_and_detail(
     body = listing.json()
     assert body["total"] == 2
     assert {item["id"] for item in body["items"]} == {first_id, second_id}
-    assert all(item["status"] == "uploaded" for item in body["items"])
+    assert all(item["status"] == "queued" for item in body["items"])
 
     detail = await client.get(f"/api/v1/documents/{first_id}")
     assert detail.status_code == 200
@@ -83,11 +83,11 @@ async def test_list_pagination_and_status_filter(
 
     page_one = await client.get(
         f"/api/v1/organizations/{organization_id}/documents",
-        params={"limit": 1, "offset": 0, "status": "uploaded"},
+        params={"limit": 1, "offset": 0, "status": "queued"},
     )
     page_two = await client.get(
         f"/api/v1/organizations/{organization_id}/documents",
-        params={"limit": 1, "offset": 1, "status": "uploaded"},
+        params={"limit": 1, "offset": 1, "status": "queued"},
     )
 
     assert page_one.status_code == 200

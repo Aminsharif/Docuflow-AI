@@ -4,6 +4,7 @@ from app.extraction.base import (
     DocumentTextExtractor,
     ExtractedText,
     ExtractionError,
+    InvoiceExtractionProvider,
     PageText,
 )
 from app.extraction.errors import ProviderError, ProviderNotConfiguredError
@@ -30,6 +31,7 @@ __all__ = [
     "ExtractedText",
     "ExtractionError",
     "ExtractionMetadataV1",
+    "InvoiceExtractionProvider",
     "InvoiceExtractionV1",
     "InvoiceLineItemV1",
     "InvoicePayloadV1",

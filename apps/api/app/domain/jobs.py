@@ -11,3 +11,5 @@ class JobStatus(StrEnum):
 
 
 JOB_STATUSES = tuple(status.value for status in JobStatus)
+
+EXTRACT_INVOICE_JOB = "extract_invoice"

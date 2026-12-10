@@ -13,6 +13,8 @@ from app.domain.documents import (
     InvalidDocumentTransition,
     ensure_transition,
 )
+from app.domain.jobs import EXTRACT_INVOICE_JOB
+from app.jobs.queue import JobQueue
 from app.models import Document, Organization, User
 from app.repositories.documents import DocumentRepository
 from app.services.file_validation import validate_upload
@@ -26,10 +28,12 @@ class DocumentService:
         session: AsyncSession,
         settings: Settings,
         storage: ObjectStorage,
+        job_queue: JobQueue | None = None,
     ) -> None:
         self._db = session
         self._settings = settings
         self._storage = storage
+        self._job_queue = job_queue
         self._documents = DocumentRepository(session)
 
     async def list_for_organization(
@@ -111,9 +115,21 @@ class DocumentService:
             size_bytes=len(validated.data),
             checksum=validated.checksum,
             page_count=validated.page_count,
-            status=DocumentStatus.UPLOADED.value,
+            status=(
+                DocumentStatus.QUEUED.value
+                if self._job_queue is not None
+                else DocumentStatus.UPLOADED.value
+            ),
         )
         self._db.add(document)
+        await self._db.flush()
+
+        if self._job_queue is not None:
+            await self._job_queue.enqueue_in_session(
+                self._db,
+                EXTRACT_INVOICE_JOB,
+                {"document_id": str(document.id)},
+            )
 
         try:
             await self._db.commit()

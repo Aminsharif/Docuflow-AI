@@ -31,7 +31,7 @@ async def clean_document_tables(
         async with engine.begin() as connection:
             await connection.execute(
                 text(
-                    "TRUNCATE TABLE documents, invitations, organization_members, "
+                    "TRUNCATE TABLE documents, jobs, invitations, organization_members, "
                     "sessions, users, organizations RESTART IDENTITY CASCADE"
                 )
             )
@@ -84,7 +84,7 @@ async def test_upload_stores_private_object_and_document(
     assert body["size_bytes"] == len(pdf)
     assert body["checksum"] == hashlib.sha256(pdf).hexdigest()
     assert body["page_count"] == 1
-    assert body["status"] == "uploaded"
+    assert body["status"] == "queued"
     assert body["version"] == 1
     assert "storage_key" not in body
 

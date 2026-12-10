@@ -23,6 +23,15 @@ class UnknownJobTypeError(Exception):
     """No handler is registered for the job type."""
 
 
+class PermanentJobError(Exception):
+    """A failure that retries cannot fix; the queue moves the job to failed."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
 def compute_retry_delay(
     attempt: int,
     *,
@@ -68,6 +77,28 @@ class JobQueue:
         available_at: datetime | None = None,
         max_attempts: int | None = None,
     ) -> Job:
+        async with self._session_factory() as session:
+            job = await self.enqueue_in_session(
+                session,
+                job_type,
+                payload,
+                available_at=available_at,
+                max_attempts=max_attempts,
+            )
+            await session.commit()
+            await session.refresh(job)
+        return job
+
+    async def enqueue_in_session(
+        self,
+        session: AsyncSession,
+        job_type: str,
+        payload: dict[str, Any] | None = None,
+        *,
+        available_at: datetime | None = None,
+        max_attempts: int | None = None,
+    ) -> Job:
+        """Add a job to an existing transaction; the caller commits."""
         resolved_attempts = (
             max_attempts if max_attempts is not None else self._settings.job_max_attempts
         )
@@ -81,10 +112,8 @@ class JobQueue:
             max_attempts=resolved_attempts,
             available_at=available_at or datetime.now(UTC),
         )
-        async with self._session_factory() as session:
-            session.add(job)
-            await session.commit()
-            await session.refresh(job)
+        session.add(job)
+        await session.flush()
         return job
 
     async def claim(self, now: datetime | None = None) -> Job | None:
@@ -197,7 +226,9 @@ class JobQueue:
 
     async def _record_failure(self, job: Job, exc: Exception) -> None:
         error = _sanitize_error(exc)
-        permanent = isinstance(exc, UnknownJobTypeError) or job.attempts >= job.max_attempts
+        permanent = isinstance(exc, (UnknownJobTypeError, PermanentJobError)) or (
+            job.attempts >= job.max_attempts
+        )
         values: dict[str, Any] = {
             "locked_at": None,
             "locked_by": None,

@@ -41,6 +41,9 @@ Rules:
 - Approval and its outbox event will be one transaction (Phase 3).
 - Automation failure updates execution state and may move the document to `automation_failed`;
   it never changes `approved` back.
+- Processing transitions (`uploaded`/`failed` -> `queued` -> `processing` -> `review_required` or
+  `failed`) are driven by the extraction worker; API callers only enqueue work and cannot set
+  `processing` or `review_required` directly.
 
 `failed -> queued` is an explicit retry extension beyond the master-plan diagram; it is the only
 additional edge.

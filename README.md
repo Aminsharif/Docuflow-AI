@@ -13,19 +13,20 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 ```
 
 > **Status:** Phase 0 (discovery) and Phase 1 (foundation) are complete. Phase 2 (document
-> processing) is in progress: private storage, secure invoice upload, document list/detail,
-> lifecycle transitions, authorization-gated downloads, a durable job queue and PDF text
-> extraction are implemented.
+> processing) is complete: private storage, secure invoice upload, document list/detail,
+> lifecycle transitions, authorization-gated downloads, a durable job queue, PDF text extraction,
+> OCR/AI provider adapters, normalized invoice persistence, and queued extraction with process and
+> retry endpoints.
 > The API skeleton (`apps/api`) runs with health/readiness/version endpoints, PostgreSQL
 > models, Alembic migrations, cookie-session authentication with Argon2id and CSRF, and
 > organizations with server-side role-based access. The web scaffold (`apps/web`) provides
 > login/registration, an organization switcher and a dashboard, using the generated
 > `packages/api-client`. A Docker Compose local stack runs PostgreSQL, API, worker and web.
 > A GitHub Actions CI baseline covers backend, frontend and API-contract drift.
-> **OCR and AI extraction adapters and normalized invoice persistence are implemented, but the
-> processing pipeline is not wired yet; validation, review and automation do not exist.** The
-> worker polls a durable PostgreSQL job queue but no production handlers are registered yet, and
-> nothing has been deployed. No accuracy, customer, savings or production claims are made.
+> **Live OpenAI calls have not been made and no provider credentials are configured; extraction
+> runs against mocked providers in tests. Validation, human review and automation do not exist
+> yet.** The worker processes `extract_invoice` jobs and nothing has been deployed. No accuracy,
+> customer, savings or production claims are made.
 
 The product and architecture baseline is [`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md). Discovery
 findings and the phased build plan are in [`docs/REPOSITORY_AUDIT.md`](docs/REPOSITORY_AUDIT.md)
@@ -159,8 +160,10 @@ cd apps/api
 uv run python -m app.workers.runner
 ```
 
-> The worker polls the durable job queue. No production job handlers are registered yet;
-> extraction and outbox processing arrive in later tasks.
+> The worker polls the durable job queue and runs the `extract_invoice` handler. If no provider
+> credentials are configured, documents queued for extraction fail with
+> `provider_not_configured` and can be retried after configuration. Outbox processing arrives in a
+> later task.
 
 ## Common commands
 

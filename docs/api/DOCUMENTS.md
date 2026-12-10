@@ -1,8 +1,9 @@
 # Invoice Upload API
 
 Phase 2.2 adds the secure upload endpoint. It validates the file before anything is stored,
-writes the original to private object storage, and creates a `documents` row with status
-`uploaded`.
+writes the original to private object storage, creates a `documents` row and enqueues an
+`extract_invoice` job in the same transaction. The document starts in `queued` when the job queue
+is available (otherwise `uploaded` until it is queued explicitly).
 
 ## Endpoint
 
@@ -45,7 +46,7 @@ curl -b cookies.txt \
   "size_bytes": 48213,
   "checksum": "…64 hex…",
   "page_count": 2,
-  "status": "uploaded",
+  "status": "queued",
   "version": 1,
   "created_at": "2026-12-10T…Z"
 }
@@ -85,6 +86,32 @@ Items are ordered newest first. Response:
 
 `GET /documents/{id}` returns the same fields as the upload response. Cross-organization access is
 hidden with `404`.
+
+## Processing endpoints
+
+Task 2.8 wires extraction into the durable job queue. Uploads enqueue automatically; these
+endpoints exist for explicit (re)queueing and retries.
+
+| Method | Path | Permission | Accepted states |
+|---|---|---|---|
+| POST | `/api/v1/documents/{document_id}/process` | `documents.process` | `uploaded` |
+| POST | `/api/v1/documents/{document_id}/retry` | `documents.process` | `failed` |
+
+Both return `202 Accepted` with the document in `queued`, and enqueue an `extract_invoice` job in
+the same transaction. The status change and job insert are atomic; a failure leaves the document
+unchanged.
+
+Owner, Admin, Reviewer and Approver roles hold `documents.process`; Viewers receive `403`.
+Non-members receive `404`. A request from any other document state returns
+`409 invalid_transition`. If the queue is not configured the API returns
+`503 queue_unavailable`.
+
+The worker claims the job, moves the document `queued -> processing`, extracts text (embedded PDF
+text or OCR), calls the configured provider, persists the run and normalized invoice, then moves
+the document to `review_required`. Failures move it to `failed` and record a sanitized error.
+Retryable provider/storage failures are retried with backoff; permanent failures (missing
+content, unsupported input, provider not configured) stop immediately and require an authorized
+retry after the cause is fixed.
 
 ## Download authorization
 
@@ -155,7 +182,9 @@ effective limit multiplies; Phase 5 replaces this with a shared limiter.
 | `file_too_large` | 413 | Exceeds `MAX_UPLOAD_MB` |
 | `invalid_file` | 422 | Empty, corrupt, encrypted or unrecognized content |
 | `page_limit_exceeded` | 422 | PDF exceeds `MAX_PAGES` |
-| `forbidden` | 403 | Role lacks `documents.upload` |
+| `forbidden` | 403 | Role lacks `documents.upload` or `documents.process` |
+| `invalid_transition` | 409 | The document is not in a state that can be queued or retried |
+| `queue_unavailable` | 503 | The processing queue is not configured |
 | `not_found` | 404 | No active membership in the organization |
 | `rate_limited` | 429 | Upload quota exceeded |
 | `storage_unavailable` | 503 | Storage write failed |
@@ -169,9 +198,9 @@ belongs to deterministic validation (Phase 3), where it will be a review warning
 
 ## Not implemented yet
 
-- Background processing/queueing after upload (the document stays `uploaded`).
+- Deterministic validation, review and approval of extracted invoices.
 - Duplicate candidate warnings, antivirus scanning, image dimension limits.
-- Upload/read UI in the web app.
-- Audit-log entries for document reads/downloads.
+- Upload/read/review UI in the web app.
+- Audit-log entries for document reads, downloads and processing.
 
 See [`../architecture/STATE_MACHINES.md`](../architecture/STATE_MACHINES.md) for lifecycle rules.

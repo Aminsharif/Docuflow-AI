@@ -376,5 +376,6 @@ task 1.3 needs a PostgreSQL role able to create `docuflow_dev` and `docuflow_tes
 | 2026-12-10 | 2.5 PDF text extraction | Complete | `DocumentTextExtractor` contract, PyMuPDF per-page text extraction in a worker thread, page/text limits, scanned detection, corrupt/encrypted handling, 8 fictional-PDF tests (129 backend total) |
 | 2026-12-10 | 2.6 OCR and AI extraction adapters | Complete | Versioned `InvoiceExtractionV1` schema, Decimal/date/currency validation, OpenAI HTTP client, vision OCR adapter, structured JSON extraction, prompt-injection wrapping, retry classification, 21 mocked tests (150 backend total) |
 | 2026-12-10 | 2.7 Persist extraction runs and invoices | Complete | `extraction_runs`, `invoices`, `invoice_items` migration, run lifecycle helpers, one invoice per document with versioning, atomic item replacement, Decimal/NUMERIC persistence, no raw output storage, 4 persistence tests (154 backend total) |
-| — | 2.8 Processing orchestration and retry | Next | Wire extraction job, document state transitions, failures/retries, API process/retry endpoints |
+| 2026-12-10 | 2.8 Processing orchestration and retry | Complete | Uploads enqueue `extract_invoice`; worker wires text/OCR/AI, document transitions, persisted runs, retry classification and permanent failures; `POST /documents/{id}/process|retry` with `documents.process`; typed client regenerated; 18 new tests (172 backend total) |
+| - | 3.1 Validation rule engine | Next | Deterministic rule registry and required/arithmetic/date/currency/duplicate checks with Decimal math |
 

@@ -9,8 +9,10 @@ from typing import Protocol
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.db.session import create_engine, create_session_factory
+from app.domain.jobs import EXTRACT_INVOICE_JOB
 from app.jobs.queue import JobQueue
 from app.jobs.registry import JobRegistry
+from app.services.processing import build_extract_invoice_handler
 
 logger = logging.getLogger("app.workers")
 
@@ -55,7 +57,8 @@ async def run(
         if engine is None:
             raise RuntimeError("DATABASE_URL is required to run the worker.")
         session_factory = create_session_factory(engine)
-        queue = JobQueue(session_factory, resolved, JobRegistry())
+        registry = JobRegistry({EXTRACT_INVOICE_JOB: build_extract_invoice_handler(resolved)})
+        queue = JobQueue(session_factory, resolved, registry)
 
     logger.info(
         "worker_started",

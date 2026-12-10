@@ -50,7 +50,7 @@ No OCR or LLM calls happen here.
 | `page_limit_exceeded` | More pages than `MAX_PAGES` | No |
 | `text_limit_exceeded` | More characters than `MAX_EXTRACTED_TEXT_CHARS` | No |
 
-Worker/API mapping and persistence arrive with extraction orchestration.
+Worker mapping lives in `app/services/processing.py` (task 2.8).
 
 ## Configuration
 
@@ -90,7 +90,25 @@ Run + invoice completion is one transaction; on failure it rolls back and the ca
 run failed. Reprocessing keeps extraction history in `extraction_runs` while the invoice holds the
 latest normalized values.
 
-This stage is not yet wired to jobs or document status transitions (task 2.8).
+## Orchestration
+
+`DocumentProcessingService.process(document_id)` implements the worker handler:
+
+1. Loads the document; a missing document is a permanent failure.
+2. Skips work when an invoice already exists and the document is already in a review or later
+   state (idempotent re-delivery).
+3. Moves `uploaded`/`failed` through `queued` to `processing`.
+4. Reads the private object, extracts embedded PDF text, and falls back to OCR when the PDF looks
+   scanned or the input is an image.
+5. Starts an extraction run, calls the provider, moves the document to `review_required` and
+   persists run + invoice together.
+6. On failure, records a sanitized run error (when a run exists), moves the document to `failed`,
+   and classifies the error as retryable or permanent. Retryable errors are re-raised so the queue
+   applies backoff; permanent errors raise `PermanentJobError`.
+
+Provider adapters are chosen by `build_extract_invoice_handler`; missing credentials leave the
+provider unconfigured rather than crashing the worker. `POST /documents/{id}/process` and
+`/retry` enqueue the same job from the API.
 
 ## Tests
 
@@ -103,9 +121,15 @@ This stage is not yet wired to jobs or document status transitions (task 2.8).
 - page and text limits;
 - unicode text preservation.
 
+`apps/api/tests/test_processing.py` covers orchestration with fake text/OCR/providers: success,
+OCR fallback, retryable failure then retry, permanent failures, invalid payloads, idempotency and
+queue retry. `test_processing_routes.py` covers upload queueing, the process/retry endpoints,
+permissions and wrong-state `409`s.
+
 ## Not implemented yet
 
-- Wiring into the worker/document pipeline (task 2.8).
 - Validation rules and human review.
 - Retention jobs for raw-output references (never populated today).
 - AI evaluation and confidence calibration.
+- Heartbeats during long provider calls; the queue reclaims expired leases after
+  `JOB_LEASE_SECONDS` and handlers must stay idempotent.

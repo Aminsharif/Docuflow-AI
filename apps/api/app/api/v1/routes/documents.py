@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFi
 
 from app.api.deps import (
     DbSession,
+    DocumentProcess,
     DocumentRead,
     OrgDocumentsRead,
     OrgDocumentsUpload,
@@ -17,7 +18,14 @@ from app.api.deps import (
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.core.rate_limit import SlidingWindowRateLimiter
-from app.domain.documents import DocumentStatus
+from app.domain.documents import (
+    DocumentStatus,
+    InvalidDocumentTransition,
+    ensure_transition,
+)
+from app.domain.jobs import EXTRACT_INVOICE_JOB
+from app.jobs.queue import JobQueue
+from app.models import Document
 from app.schemas.documents import (
     DocumentListResponse,
     DocumentResponse,
@@ -49,7 +57,12 @@ async def upload_document(
     limiter = cast(SlidingWindowRateLimiter, request.app.state.upload_rate_limiter)
     limiter.check(f"upload:{context.organization.id}:{context.user.id}")
 
-    service = DocumentService(session, _settings(request), storage)
+    service = DocumentService(
+        session,
+        _settings(request),
+        storage,
+        job_queue=cast(JobQueue | None, request.app.state.job_queue),
+    )
     document = await service.upload(
         organization=context.organization,
         uploaded_by=context.user,
@@ -94,6 +107,88 @@ async def list_documents(
 )
 async def get_document(context: DocumentRead) -> DocumentResponse:
     return DocumentResponse.model_validate(context.document)
+
+
+async def _queue_for_processing(
+    request: Request,
+    document: Document,
+    session: DbSession,
+    *,
+    allowed: set[DocumentStatus],
+) -> DocumentResponse:
+    current = DocumentStatus(document.status)
+    if current not in allowed:
+        raise AppError(
+            "invalid_transition",
+            f"A document in state {current.value} cannot be queued for processing.",
+            status_code=409,
+        )
+
+    queue = cast(JobQueue | None, request.app.state.job_queue)
+    if queue is None:
+        raise AppError(
+            "queue_unavailable",
+            "The processing queue is not configured.",
+            status_code=503,
+        )
+
+    try:
+        ensure_transition(current, DocumentStatus.QUEUED)
+    except InvalidDocumentTransition as exc:
+        raise AppError("invalid_transition", str(exc), status_code=409) from exc
+
+    document.status = DocumentStatus.QUEUED.value
+    document.version += 1
+    try:
+        await queue.enqueue_in_session(
+            session,
+            EXTRACT_INVOICE_JOB,
+            {"document_id": str(document.id)},
+        )
+        await session.commit()
+    except Exception:
+        await session.rollback()
+        raise
+    await session.refresh(document)
+    return DocumentResponse.model_validate(document)
+
+
+@router.post(
+    "/documents/{document_id}/process",
+    response_model=DocumentResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Queue an uploaded document for processing",
+)
+async def process_document(
+    request: Request,
+    context: DocumentProcess,
+    session: DbSession,
+) -> DocumentResponse:
+    return await _queue_for_processing(
+        request,
+        context.document,
+        session,
+        allowed={DocumentStatus.UPLOADED},
+    )
+
+
+@router.post(
+    "/documents/{document_id}/retry",
+    response_model=DocumentResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Retry a failed document",
+)
+async def retry_document(
+    request: Request,
+    context: DocumentProcess,
+    session: DbSession,
+) -> DocumentResponse:
+    return await _queue_for_processing(
+        request,
+        context.document,
+        session,
+        allowed={DocumentStatus.FAILED},
+    )
 
 
 @router.post(

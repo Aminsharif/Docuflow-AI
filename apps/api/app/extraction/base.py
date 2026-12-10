@@ -3,6 +3,8 @@
 from dataclasses import dataclass
 from typing import Protocol
 
+from app.extraction.schemas import InvoiceExtractionV1
+
 
 @dataclass(frozen=True)
 class PageText:
@@ -40,3 +42,7 @@ class ExtractionError(Exception):
 
 class DocumentTextExtractor(Protocol):
     async def extract(self, data: bytes) -> ExtractedText: ...
+
+
+class InvoiceExtractionProvider(Protocol):
+    async def extract(self, text: str, *, page_count: int) -> InvoiceExtractionV1: ...
