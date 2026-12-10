@@ -372,5 +372,6 @@ task 1.3 needs a PostgreSQL role able to create `docuflow_dev` and `docuflow_tes
 | 2026-12-10 | 2.1 Object storage abstraction | Complete | Async `ObjectStorage` contract, atomic local adapter, R2/S3 adapter with presigning, safe random keys, production R2 requirement, 24 storage/config tests (75 backend total) |
 | 2026-12-10 | 2.2 Secure upload endpoint | Complete | Org-scoped upload with `documents.upload` RBAC, extension/MIME/magic-byte validation, 10 MB/25-page limits, SHA-256, private random keys, upload rate limits, `documents` migration, 13 upload tests (88 backend total) |
 | 2026-12-10 | 2.3 Document lifecycle and reads | Complete | Legal transition matrix (`failed -> queued` retry extension), version increments, paginated list/status filter, detail, authorized presigned/streamed downloads, read permissions for all roles, 22 new tests (110 backend total) |
-| — | 2.4 Durable job queue and worker | Next | `jobs` table, SKIP LOCKED claiming, leases, retries/backoff, worker execution |
+| 2026-12-10 | 2.4 Durable job queue and worker | Complete | `jobs` migration, `FOR UPDATE SKIP LOCKED` claiming with leases, attempt tracking, jittered exponential backoff, terminal failures, lease recovery, worker loop; 11 new tests (121 backend total) |
+| — | 2.5 PDF text extraction | Next | PyMuPDF text extraction, page/text limits, thread offloading, fictional fixtures |
 

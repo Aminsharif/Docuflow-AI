@@ -63,6 +63,12 @@ class Settings(BaseSettings):
     upload_rate_limit_attempts: int = Field(default=30, gt=0)
     upload_rate_limit_window_seconds: int = Field(default=300, gt=0)
 
+    job_poll_interval_seconds: float = Field(default=2.0, gt=0)
+    job_lease_seconds: int = Field(default=300, gt=0)
+    job_max_attempts: int = Field(default=5, gt=0, le=20)
+    job_retry_base_seconds: int = Field(default=5, gt=0)
+    job_retry_max_seconds: int = Field(default=300, gt=0)
+
     max_upload_mb: int = Field(default=10, gt=0, le=50)
     max_pages: int = Field(default=25, gt=0, le=100)
 

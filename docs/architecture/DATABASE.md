@@ -119,6 +119,25 @@ Checks: allowed document statuses (including future states), positive size and p
 Indexes: `(organization_id, created_at)` for lists and `(organization_id, checksum)` for future
 duplicate-candidate detection.
 
+### `jobs`
+
+Added by migration `33f49f81c4d7` (Phase 2.4).
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | UUID | PK |
+| `type` | varchar(100) | Handler key |
+| `payload_json` | JSONB | Identifiers only, default `{}` |
+| `status` | varchar(20) | `pending`, `running`, `succeeded`, `failed` (CHECK) |
+| `attempts` | integer | Incremented on claim; CHECK ≥ 0 |
+| `max_attempts` | integer | CHECK > 0 |
+| `available_at` | timestamptz | Earliest claim time |
+| `locked_at`, `locked_by` | timestamptz / varchar(100) | Worker lease |
+| `last_error` | varchar(1000) | Sanitized failure summary |
+| `created_at`, `updated_at` | timestamptz | UTC |
+
+Index: `(status, available_at)` for SKIP LOCKED claiming.
+
 ## Local setup
 
 The local PostgreSQL 18 instance hosts two dedicated databases:
@@ -150,5 +169,5 @@ uv run alembic revision --autogenerate -m "describe change"
 
 `extraction_runs`, `invoices`, `invoice_items`, `validation_results`,
 `approvals`, `field_changes`, `integrations`, `outbox_events`, `workflow_executions`,
-`audit_logs`, `jobs`, `idempotency_keys` and `demo_sessions` are introduced in Phases 2–4.
+`audit_logs`, `idempotency_keys` and `demo_sessions` are introduced in Phases 2–4.
 Money columns will use `NUMERIC(18,4)` per ADR-0006.

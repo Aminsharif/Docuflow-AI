@@ -21,9 +21,9 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 > login/registration, an organization switcher and a dashboard, using the generated
 > `packages/api-client`. A Docker Compose local stack runs PostgreSQL, API, worker and web.
 > A GitHub Actions CI baseline covers backend, frontend and API-contract drift.
-> **AI extraction, validation, review and automation do not exist yet**, the worker is a
-> placeholder, and nothing has been deployed. No accuracy, customer, savings or production
-> claims are made.
+> **AI extraction, validation, review and automation do not exist yet**; the worker polls a
+> durable PostgreSQL job queue but no production handlers are registered yet, and nothing has
+> been deployed. No accuracy, customer, savings or production claims are made.
 
 The product and architecture baseline is [`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md). Discovery
 findings and the phased build plan are in [`docs/REPOSITORY_AUDIT.md`](docs/REPOSITORY_AUDIT.md)
@@ -157,7 +157,8 @@ cd apps/api
 uv run python -m app.workers.runner
 ```
 
-> The worker has no job handlers yet; extraction and outbox processing arrive in later phases.
+> The worker polls the durable job queue. No production job handlers are registered yet;
+> extraction and outbox processing arrive in later tasks.
 
 ## Common commands
 
@@ -194,6 +195,7 @@ not installed.
 | [`docs/architecture/FRONTEND.md`](docs/architecture/FRONTEND.md) | Next.js structure, auth flow and testing |
 | [`docs/architecture/STORAGE.md`](docs/architecture/STORAGE.md) | Object storage adapters, keys and configuration |
 | [`docs/architecture/STATE_MACHINES.md`](docs/architecture/STATE_MACHINES.md) | Document and workflow lifecycle rules |
+| [`docs/architecture/JOBS.md`](docs/architecture/JOBS.md) | Durable queue, claiming, leases and retries |
 | [`docs/deployment/LOCAL_DEVELOPMENT.md`](docs/deployment/LOCAL_DEVELOPMENT.md) | Compose and native local workflows |
 | [`docs/testing/CI.md`](docs/testing/CI.md) | GitHub Actions jobs, contract drift and gaps |
 

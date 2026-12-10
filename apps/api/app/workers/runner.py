@@ -1,31 +1,74 @@
-"""Background worker placeholder.
-
-Phase 1 only establishes the process boundary. Extraction, outbox delivery and
-cleanup job handlers are registered in later phases.
-"""
+"""Background worker process and polling loop."""
 
 import asyncio
 import contextlib
 import logging
 import signal
+from typing import Protocol
 
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
+from app.db.session import create_engine, create_session_factory
+from app.jobs.queue import JobQueue
+from app.jobs.registry import JobRegistry
 
 logger = logging.getLogger("app.workers")
 
 
-async def run(stop_event: asyncio.Event | None = None) -> None:
-    """Wait until asked to stop. No job types are registered yet."""
+class RunnableQueue(Protocol):
+    async def run_once(self) -> bool: ...
+
+
+class WorkerLoop:
+    def __init__(self, queue: RunnableQueue, *, poll_interval_seconds: float) -> None:
+        self._queue = queue
+        self._poll_interval = poll_interval_seconds
+
+    async def run(self, stop: asyncio.Event) -> None:
+        while not stop.is_set():
+            try:
+                worked = await self._queue.run_once()
+            except Exception:
+                logger.exception("worker_iteration_failed")
+                worked = False
+
+            if worked:
+                continue
+
+            with contextlib.suppress(asyncio.TimeoutError):
+                await asyncio.wait_for(stop.wait(), timeout=self._poll_interval)
+
+
+async def run(
+    stop_event: asyncio.Event | None = None,
+    *,
+    queue: RunnableQueue | None = None,
+    settings: Settings | None = None,
+) -> None:
+    resolved = settings or get_settings()
+    configure_logging(resolved)
     stop = stop_event or asyncio.Event()
-    settings = get_settings()
+    engine = None
+
+    if queue is None:
+        engine = create_engine(resolved)
+        if engine is None:
+            raise RuntimeError("DATABASE_URL is required to run the worker.")
+        session_factory = create_session_factory(engine)
+        queue = JobQueue(session_factory, resolved, JobRegistry())
+
     logger.info(
         "worker_started",
-        extra={"environment": settings.app_env, "version": settings.app_version},
+        extra={"environment": resolved.app_env, "version": resolved.app_version},
     )
     try:
-        await stop.wait()
+        await WorkerLoop(
+            queue,
+            poll_interval_seconds=resolved.job_poll_interval_seconds,
+        ).run(stop)
     finally:
+        if engine is not None:
+            await engine.dispose()
         logger.info("worker_stopped")
 
 

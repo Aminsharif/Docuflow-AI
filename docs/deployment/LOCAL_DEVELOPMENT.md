@@ -43,7 +43,7 @@ The API container runs `alembic upgrade head` before starting. The database init
 |---|---|---|---|
 | `db` | `postgres:18-alpine` | `5433` → 5432 | Volume `postgres_data`; test DB created by init script |
 | `api` | `apps/api/Dockerfile.dev` | `8000` | Source bind-mounted; `--reload`; migrations on start |
-| `worker` | same API image | — | Placeholder loop; no job handlers until Phase 2 |
+| `worker` | same API image | — | Polls the durable jobs queue; no production handlers yet |
 | `web` | `apps/web/Dockerfile.dev` | `3000` | Next dev server; source bind-mounted; proxies `/api` to `api:8000` |
 
 Storage uses the `storage_data` volume at `/data/storage` (local filesystem adapter).

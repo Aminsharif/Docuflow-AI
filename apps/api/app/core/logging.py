@@ -22,6 +22,10 @@ _ALLOWED_EXTRA = {
     "version",
     "error_code",
     "exception_type",
+    "job_id",
+    "job_type",
+    "attempts",
+    "job_count",
 }
 
 
