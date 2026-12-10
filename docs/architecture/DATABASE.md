@@ -214,7 +214,23 @@ revalidation deletes and replaces these rows.
 
 Index: `(document_id, created_at)` for ordered reads.
 
-`approvals`, `field_changes`, `integrations`, `outbox_events`, `workflow_executions`, `audit_logs`,
+### `field_changes`
+
+Added by migration `ac58c178059b` (Phase 3.3). One row per material invoice edit.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | UUID | PK |
+| `document_id` | UUID | FK → documents, CASCADE |
+| `field_path` | varchar(255) | `total`, `invoice_date`, `line_items[1].unit_price`, … |
+| `old_value_json`, `new_value_json` | JSONB | Nullable; decimals stored as strings, dates as ISO |
+| `actor_user_id` | UUID | FK → users, SET NULL |
+| `reason` | varchar(500) | Optional reviewer reason |
+| `created_at` | timestamptz | UTC |
+
+Index: `(document_id, created_at)`.
+
+`approvals`, `integrations`, `outbox_events`, `workflow_executions`, `audit_logs`,
 `idempotency_keys` and `demo_sessions` are introduced in Phases 3–4. Money columns will use
 `NUMERIC(18,4)` per ADR-0006.
 
@@ -247,6 +263,6 @@ uv run alembic revision --autogenerate -m "describe change"
 
 ## Deferred tables
 
-`approvals`, `field_changes`, `integrations`, `outbox_events`, `workflow_executions`,
-`audit_logs`, `idempotency_keys` and `demo_sessions` are introduced in Phases 3–4. Money columns
+`approvals`, `integrations`, `outbox_events`, `workflow_executions`, `audit_logs`,
+`idempotency_keys` and `demo_sessions` are introduced in Phases 3-4. Money columns
 will use `NUMERIC(18,4)` per ADR-0006.

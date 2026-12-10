@@ -87,7 +87,12 @@ class ValidationService:
         )
         return result is not None
 
-    async def store_for_invoice(self, invoice: Invoice) -> tuple[ValidationFinding, ...]:
+    async def store_for_invoice(
+        self,
+        invoice: Invoice,
+        *,
+        commit: bool = True,
+    ) -> tuple[ValidationFinding, ...]:
         organization = await self._db.get(Organization, invoice.organization_id)
         items = tuple(
             (
@@ -128,9 +133,13 @@ class ValidationService:
                 )
             )
         try:
-            await self._db.commit()
+            if commit:
+                await self._db.commit()
+            else:
+                await self._db.flush()
         except Exception:
-            await self._db.rollback()
+            if commit:
+                await self._db.rollback()
             raise
         return findings
 

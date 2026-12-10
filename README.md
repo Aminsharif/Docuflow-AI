@@ -23,9 +23,11 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 > A GitHub Actions CI baseline covers backend, frontend and API-contract drift.
 > Uploads are queued, processed by the worker, persisted as normalized invoices and validated by
 > deterministic rules; findings are stored and exposed through read/revalidate endpoints.
+> Reviewers can read and edit invoices with optimistic concurrency, line-item replacement and
+> field-change history.
 > **Live OpenAI calls have not been made; tests use mocked providers.**
-> Invoice editing, approval, audit and automation do not exist. Nothing has been deployed. No
-> accuracy, customer, savings or production claims are made.
+> Approval, audit and automation do not exist. Nothing has been deployed. No accuracy, customer,
+> savings or production claims are made.
 
 The product and architecture baseline is [`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md). Discovery
 findings and the phased build plan are in [`docs/REPOSITORY_AUDIT.md`](docs/REPOSITORY_AUDIT.md)
@@ -196,6 +198,7 @@ not installed.
 | [`docs/api/ORGANIZATIONS.md`](docs/api/ORGANIZATIONS.md) | Organizations, roles and tenant isolation |
 | [`docs/api/CLIENT.md`](docs/api/CLIENT.md) | Generated typed client, CSRF and regeneration |
 | [`docs/api/DOCUMENTS.md`](docs/api/DOCUMENTS.md) | Secure invoice upload and file validation |
+| [`docs/api/INVOICES.md`](docs/api/INVOICES.md) | Invoice read/edit, concurrency and field history |
 | [`docs/api/VALIDATION.md`](docs/api/VALIDATION.md) | Stored validation findings and revalidation |
 | [`docs/architecture/FRONTEND.md`](docs/architecture/FRONTEND.md) | Next.js structure, auth flow and testing |
 | [`docs/architecture/STORAGE.md`](docs/architecture/STORAGE.md) | Object storage adapters, keys and configuration |

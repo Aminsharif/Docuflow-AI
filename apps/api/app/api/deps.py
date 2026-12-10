@@ -235,6 +235,10 @@ DocumentRead = Annotated[
     DocumentContext,
     Depends(require_document_permission(Permission.DOCUMENTS_READ)),
 ]
+DocumentEdit = Annotated[
+    DocumentContext,
+    Depends(require_document_permission(Permission.DOCUMENTS_EDIT)),
+]
 DocumentProcess = Annotated[
     DocumentContext,
     Depends(require_document_permission(Permission.DOCUMENTS_PROCESS)),

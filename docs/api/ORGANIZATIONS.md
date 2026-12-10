@@ -34,6 +34,7 @@ Defined once in `app/domain/roles.py` and enforced by FastAPI dependencies, not 
 | `members.manage` | Yes | Yes | No | No | No |
 | `documents.upload` | Yes | Yes | Yes | Yes | No |
 | `documents.read` | Yes | Yes | Yes | Yes | Yes |
+| `documents.edit` | Yes | Yes | Yes | No | No |
 | `documents.process` | Yes | Yes | Yes | Yes | No |
 
 Document-specific permissions (edit, approve, automation, audit) are added with those features.

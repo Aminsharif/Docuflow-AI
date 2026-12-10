@@ -131,8 +131,9 @@ validation in Release 1.
 Extraction runs validation synchronously after the invoice is persisted. If validation storage
 fails, the extraction job retries; a retry detects the existing invoice and completes the missing
 validation instead of extracting again. `POST /documents/{id}/revalidate` performs the same
-replace in a request. Nothing in this path changes the document status, approves, rejects or calls
-an external service.
+replace in a request, and a successful `PATCH /documents/{id}/invoice` revalidates in the same
+edit transaction. Nothing in this path changes the document status, approves, rejects or calls an
+external service.
 
 ## API
 
@@ -166,5 +167,5 @@ uv run pytest tests/test_validation.py tests/test_validation_persistence.py \
 
 - Organization policy overrides beyond `validation_tolerance`.
 - Validation history and `validated_at` metadata (only current findings are stored).
-- Review UI presentation, edit-triggered revalidation and approval blocking rules (3.3–3.5).
+- Review UI presentation and approval blocking rules (3.4–3.5).
 - Duplicate lookup is bounded to the 200 most recent organization invoices.

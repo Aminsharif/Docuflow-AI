@@ -140,6 +140,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/{document_id}/invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the normalized invoice */
+        get: operations["get_invoice_api_v1_documents__document_id__invoice_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit the normalized invoice with optimistic concurrency */
+        patch: operations["update_invoice_api_v1_documents__document_id__invoice_patch"];
+        trace?: never;
+    };
     "/api/v1/documents/{document_id}/process": {
         parameters: {
             query?: never;
@@ -484,6 +502,138 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        /** InvoiceItemResponse */
+        InvoiceItemResponse: {
+            /** Description */
+            description: string | null;
+            /** Line Total */
+            line_total: string | null;
+            /** Position */
+            position: number;
+            /** Quantity */
+            quantity: string | null;
+            /** Tax Rate */
+            tax_rate: string | null;
+            /** Unit Price */
+            unit_price: string | null;
+        };
+        /** InvoiceItemUpdate */
+        InvoiceItemUpdate: {
+            /** Description */
+            description?: string | null;
+            /** Line Total */
+            line_total?: number | string | null;
+            /** Quantity */
+            quantity?: number | string | null;
+            /** Tax Rate */
+            tax_rate?: number | string | null;
+            /** Unit Price */
+            unit_price?: number | string | null;
+        };
+        /** InvoiceResponse */
+        InvoiceResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Currency */
+            currency: string | null;
+            /** Discount Total */
+            discount_total: string | null;
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Document Type */
+            document_type: string;
+            /** Due Date */
+            due_date: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Invoice Date */
+            invoice_date: string | null;
+            /** Invoice Number */
+            invoice_number: string | null;
+            /** Line Items */
+            line_items: components["schemas"]["InvoiceItemResponse"][];
+            /**
+             * Organization Id
+             * Format: uuid
+             */
+            organization_id: string;
+            /** Payment Terms */
+            payment_terms: string | null;
+            /** Purchase Order Number */
+            purchase_order_number: string | null;
+            /** Subtotal */
+            subtotal: string | null;
+            /** Tax Total */
+            tax_total: string | null;
+            /** Total */
+            total: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Vendor Address */
+            vendor_address: string | null;
+            /** Vendor Name */
+            vendor_name: string | null;
+            /** Vendor Tax Id */
+            vendor_tax_id: string | null;
+            /** Version */
+            version: number;
+        };
+        /**
+         * InvoiceUpdate
+         * @description Partial invoice edit.
+         *
+         *     Only fields present in the request are applied. Sending ``null`` clears a
+         *     nullable field. When ``line_items`` is present the whole list is replaced in
+         *     the supplied order and positions are renumbered from 1.
+         */
+        InvoiceUpdate: {
+            /** Currency */
+            currency?: string | null;
+            /** Discount Total */
+            discount_total?: number | string | null;
+            /** Document Type */
+            document_type?: ("invoice" | "credit_note" | "unknown") | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Invoice Date */
+            invoice_date?: string | null;
+            /** Invoice Number */
+            invoice_number?: string | null;
+            /** Line Items */
+            line_items?: components["schemas"]["InvoiceItemUpdate"][] | null;
+            /** Payment Terms */
+            payment_terms?: string | null;
+            /** Purchase Order Number */
+            purchase_order_number?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /** Subtotal */
+            subtotal?: number | string | null;
+            /** Tax Total */
+            tax_total?: number | string | null;
+            /** Total */
+            total?: number | string | null;
+            /** Vendor Address */
+            vendor_address?: string | null;
+            /** Vendor Name */
+            vendor_name?: string | null;
+            /** Vendor Tax Id */
+            vendor_tax_id?: string | null;
+            /** Version */
+            version: number;
         };
         /** LoginRequest */
         LoginRequest: {
@@ -902,6 +1052,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DownloadUrlResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_invoice_api_v1_documents__document_id__invoice_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_invoice_api_v1_documents__document_id__invoice_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceResponse"];
                 };
             };
             /** @description Validation Error */

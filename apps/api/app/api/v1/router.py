@@ -8,7 +8,15 @@ so they do not require browser cookies.
 from fastapi import APIRouter, Depends
 
 from app.api.deps import require_csrf
-from app.api.v1.routes import auth, documents, operations, organizations, users, validations
+from app.api.v1.routes import (
+    auth,
+    documents,
+    invoices,
+    operations,
+    organizations,
+    users,
+    validations,
+)
 
 api_router = APIRouter(dependencies=[Depends(require_csrf)])
 api_router.include_router(operations.router)
@@ -17,3 +25,4 @@ api_router.include_router(users.router)
 api_router.include_router(organizations.router)
 api_router.include_router(documents.router)
 api_router.include_router(validations.router)
+api_router.include_router(invoices.router)
