@@ -36,3 +36,16 @@ async def test_worker_run_accepts_injected_queue() -> None:
     await asyncio.wait_for(task, timeout=1)
 
     assert queue.calls >= 1
+
+
+async def test_worker_run_processes_injected_dispatcher() -> None:
+    queue = _FakeQueue()
+    dispatcher = _FakeQueue()
+    stop = asyncio.Event()
+    task = asyncio.create_task(run(stop, queue=queue, dispatcher=dispatcher))
+    await asyncio.sleep(0.02)
+    stop.set()
+    await asyncio.wait_for(task, timeout=1)
+
+    assert queue.calls >= 1
+    assert dispatcher.calls >= 1

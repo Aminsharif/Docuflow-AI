@@ -72,6 +72,7 @@ class Settings(BaseSettings):
 
     integration_encryption_key: str | None = None
     integration_test_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
+    outbox_dispatch_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
 
     max_upload_mb: int = Field(default=10, gt=0, le=50)
     max_pages: int = Field(default=25, gt=0, le=100)

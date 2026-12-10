@@ -12,6 +12,7 @@ from app.db.session import create_engine, create_session_factory
 from app.domain.jobs import EXTRACT_INVOICE_JOB
 from app.jobs.queue import JobQueue
 from app.jobs.registry import JobRegistry
+from app.services.outbox import OutboxDispatcher
 from app.services.processing import build_extract_invoice_handler
 
 logger = logging.getLogger("app.workers")
@@ -45,6 +46,7 @@ async def run(
     stop_event: asyncio.Event | None = None,
     *,
     queue: RunnableQueue | None = None,
+    dispatcher: RunnableQueue | None = None,
     settings: Settings | None = None,
 ) -> None:
     resolved = settings or get_settings()
@@ -59,16 +61,22 @@ async def run(
         session_factory = create_session_factory(engine)
         registry = JobRegistry({EXTRACT_INVOICE_JOB: build_extract_invoice_handler(resolved)})
         queue = JobQueue(session_factory, resolved, registry)
+        dispatcher = dispatcher or OutboxDispatcher(session_factory, resolved)
 
     logger.info(
         "worker_started",
         extra={"environment": resolved.app_env, "version": resolved.app_version},
     )
     try:
-        await WorkerLoop(
-            queue,
-            poll_interval_seconds=resolved.job_poll_interval_seconds,
-        ).run(stop)
+        loops = [WorkerLoop(queue, poll_interval_seconds=resolved.job_poll_interval_seconds)]
+        if dispatcher is not None:
+            loops.append(
+                WorkerLoop(
+                    dispatcher,
+                    poll_interval_seconds=resolved.job_poll_interval_seconds,
+                )
+            )
+        await asyncio.gather(*(worker.run(stop) for worker in loops))
     finally:
         if engine is not None:
             await engine.dispose()

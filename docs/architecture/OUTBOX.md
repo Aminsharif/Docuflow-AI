@@ -36,39 +36,49 @@ Actions: `document.submitted_for_approval`, `document.approved`, `document.rejec
 
 ## Outbox events
 
-Only decisions create events.
+Outbox only decisions create events. The dispatcher (`OutboxDispatcher`, task 4.2) claims due
+`pending` events with `SELECT … FOR UPDATE SKIP LOCKED`, marks them `dispatching`, increments
+`attempts`, and sends a stable JSON envelope to the oldest active n8n integration:
 
 ```json
 {
+  "event_id": "…",
   "event_type": "document.approved",
-  "aggregate_type": "document",
-  "aggregate_id": "…",
-  "payload_json": {
+  "occurred_at": "2026-12-10T11:00:00+00:00",
+  "organization_id": "…",
+  "aggregate": { "type": "document", "id": "…", "version": 5 },
+  "data": {
     "document_id": "…",
     "document_version": 5,
-    "invoice_version": 3,
+    "invoice_version": 1,
     "decision": "approved",
     "actor_user_id": "…",
-    "comment": "Checked against the source PDF"
+    "comment": "…",
+    "invoice_number": "DEMO-2026-001",
+    "vendor_name": "Demo Supplies Ltd",
+    "currency": "USD",
+    "total": "105.00",
+    "invoice_date": "2026-12-01",
+    "due_date": "2026-12-31"
   },
-  "status": "pending",
-  "attempts": 0
+  "trace_id": "…"
 }
 ```
 
-`event_type` is `document.approved` or `document.rejected`.
+`data` is an explicit allowlist; unexpected payload keys are dropped. Decimals are strings, dates
+are ISO-8601, and the original file is never sent. A successful 2xx marks the event `dispatched`;
+missing integration, HTTP errors and network errors mark it `failed` with a sanitized message.
+Attempts and lock fields are persisted.
 
-Status lifecycle (dispatch in Phase 4):
+Status lifecycle (task 4.2):
 
 ```text
-pending -> dispatched
-   |
-   +-> failed (dispatch error; retry policy to be added)
+pending -> dispatching -> dispatched
+                      \-> failed
 ```
 
-Rows are claimed in `(status, available_at)` order. The payload deliberately references the
-invoice version rather than copying every field; invoice edits are frozen after submission so the
-approved version is stable.
+Retries, backoff, 4xx/5xx classification, HMAC signing and replay protection are task 4.3.
+Events are not dispatched without an `active` n8n integration.
 
 ## Concurrency
 
@@ -82,7 +92,8 @@ created here.
 
 ## Not implemented yet
 
-- Outbox dispatcher with `SKIP LOCKED`, retries and backoff (Phase 4).
-- HMAC-signed webhook delivery and replay protection (Phase 4).
-- Audit read API and activity UI (task 3.8).
-- Retention/pruning for expired idempotency keys and old audit rows.
+- HMAC-signed webhook delivery, replay protection and retry policy (task 4.3).
+- Lease reclaim for events stuck in `dispatching` after a crash (task 4.3).
+- n8n sandbox workflow and authenticated callbacks (tasks 4.4–4.5).
+- Execution history API/UI (task 4.6).
+- Retention/pruning for old outbox events and audit rows.

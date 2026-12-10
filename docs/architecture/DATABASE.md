@@ -296,9 +296,11 @@ transaction. Dispatch is implemented in Phase 4.
 | `aggregate_id` | UUID | Document id |
 | `event_type` | varchar(100) | `document.approved`, `document.rejected` |
 | `payload_json` | JSONB | Document/invoice versions, decision, actor, comment |
-| `status` | varchar(20) | `pending`, `dispatched`, `failed` (CHECK) |
+| `status` | varchar(20) | `pending`, `dispatching`, `dispatched`, `failed` (CHECK) |
 | `attempts` | integer | CHECK ≥ 0 |
 | `available_at` | timestamptz | Earliest dispatch time |
+| `locked_at`, `locked_by` | timestamptz / varchar(100) | Dispatcher claim (task 4.2) |
+| `last_error` | varchar(1000) | Sanitized last dispatch failure |
 | `created_at` | timestamptz | UTC |
 
 Index: `(status, available_at)`.

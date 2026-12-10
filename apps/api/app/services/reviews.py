@@ -1,7 +1,8 @@
 """Review workflow actions with roles, decisions and idempotency."""
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -25,6 +26,7 @@ from app.models import (
     User,
 )
 from app.schemas.documents import DocumentResponse
+from app.validation import format_decimal
 
 IDEMPOTENCY_TTL = timedelta(hours=24)
 MAX_IDEMPOTENCY_KEY_LENGTH = 200
@@ -258,6 +260,12 @@ class DocumentReviewService:
                         "decision": target.value,
                         "actor_user_id": str(actor.id),
                         "comment": comment,
+                        "invoice_number": invoice.invoice_number,
+                        "vendor_name": invoice.vendor_name,
+                        "currency": invoice.currency,
+                        "total": _payload_value(invoice.total),
+                        "invoice_date": _payload_value(invoice.invoice_date),
+                        "due_date": _payload_value(invoice.due_date),
                     },
                     status=OUTBOX_PENDING,
                     attempts=0,
@@ -328,6 +336,14 @@ class DocumentReviewService:
                 status_code=409,
             )
         return DocumentResponse.model_validate(stored.response_json)
+
+
+def _payload_value(value: Decimal | date | None) -> str | None:
+    if value is None:
+        return None
+    if isinstance(value, Decimal):
+        return format_decimal(value)
+    return value.isoformat()
 
 
 def _normalize_key(value: str | None) -> str | None:

@@ -273,6 +273,8 @@ async def test_approval_snapshot_and_comment_are_stored(
     assert event.payload_json["decision"] == "approved"
     assert event.payload_json["invoice_version"] == 1
     assert event.payload_json["comment"] == "Looks correct"
+    assert event.payload_json["vendor_name"] == "Demo Supplies Ltd"
+    assert event.payload_json["total"] == "105.00"
 
 
 async def test_rejection_is_recorded(db_session: AsyncSession) -> None:
