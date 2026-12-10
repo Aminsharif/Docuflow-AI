@@ -13,8 +13,17 @@ from app.domain.documents import (
     InvalidDocumentTransition,
     ensure_transition,
 )
+from app.domain.outbox import OUTBOX_PENDING
 from app.domain.roles import Permission, has_permission
-from app.models import Approval, Document, IdempotencyKey, Invoice, User
+from app.models import (
+    Approval,
+    AuditLog,
+    Document,
+    IdempotencyKey,
+    Invoice,
+    OutboxEvent,
+    User,
+)
 from app.schemas.documents import DocumentResponse
 
 IDEMPOTENCY_TTL = timedelta(hours=24)
@@ -25,6 +34,15 @@ APPROVE_OPERATION = "documents.approve"
 REJECT_OPERATION = "documents.reject"
 
 _DECISION_TARGETS = frozenset({DocumentStatus.APPROVED, DocumentStatus.REJECTED})
+_AUDIT_ACTIONS = {
+    DocumentStatus.PENDING_APPROVAL: "document.submitted_for_approval",
+    DocumentStatus.APPROVED: "document.approved",
+    DocumentStatus.REJECTED: "document.rejected",
+}
+_OUTBOX_EVENTS = {
+    DocumentStatus.APPROVED: "document.approved",
+    DocumentStatus.REJECTED: "document.rejected",
+}
 
 
 class DocumentReviewService:
@@ -47,6 +65,7 @@ class DocumentReviewService:
         actor_role: str,
         expected_version: int,
         idempotency_key: str | None = None,
+        request_id: str | None = None,
     ) -> DocumentResponse:
         return await self._apply(
             document_id,
@@ -59,6 +78,7 @@ class DocumentReviewService:
             operation=SUBMIT_OPERATION,
             idempotency_key=idempotency_key,
             comment=None,
+            request_id=request_id,
         )
 
     async def approve(
@@ -71,6 +91,7 @@ class DocumentReviewService:
         expected_version: int,
         comment: str | None = None,
         idempotency_key: str | None = None,
+        request_id: str | None = None,
     ) -> DocumentResponse:
         return await self._apply(
             document_id,
@@ -83,6 +104,7 @@ class DocumentReviewService:
             operation=APPROVE_OPERATION,
             idempotency_key=idempotency_key,
             comment=comment,
+            request_id=request_id,
         )
 
     async def reject(
@@ -95,6 +117,7 @@ class DocumentReviewService:
         expected_version: int,
         comment: str | None = None,
         idempotency_key: str | None = None,
+        request_id: str | None = None,
     ) -> DocumentResponse:
         return await self._apply(
             document_id,
@@ -107,6 +130,7 @@ class DocumentReviewService:
             operation=REJECT_OPERATION,
             idempotency_key=idempotency_key,
             comment=comment,
+            request_id=request_id,
         )
 
     async def _apply(
@@ -122,6 +146,7 @@ class DocumentReviewService:
         operation: str,
         idempotency_key: str | None,
         comment: str | None,
+        request_id: str | None,
     ) -> DocumentResponse:
         if not has_permission(actor_role, permission):
             raise AppError(
@@ -184,8 +209,32 @@ class DocumentReviewService:
                     status_code=409,
                 )
 
+        now = datetime.now(UTC)
         document.status = target.value
         document.version += 1
+
+        metadata: dict[str, object] = {"target_status": target.value}
+        if invoice is not None:
+            metadata.update(
+                {
+                    "decision": target.value,
+                    "invoice_version": invoice.version,
+                    "comment": comment,
+                }
+            )
+        self._db.add(
+            AuditLog(
+                organization_id=organization_id,
+                actor_type="user",
+                actor_id=actor.id,
+                action=_AUDIT_ACTIONS[target],
+                resource_type="document",
+                resource_id=document.id,
+                metadata_json=metadata,
+                request_id=request_id,
+            )
+        )
+
         if invoice is not None:
             self._db.add(
                 Approval(
@@ -196,9 +245,27 @@ class DocumentReviewService:
                     comment=comment,
                 )
             )
+            self._db.add(
+                OutboxEvent(
+                    organization_id=organization_id,
+                    aggregate_type="document",
+                    aggregate_id=document.id,
+                    event_type=_OUTBOX_EVENTS[target],
+                    payload_json={
+                        "document_id": str(document.id),
+                        "document_version": document.version,
+                        "invoice_version": invoice.version,
+                        "decision": target.value,
+                        "actor_user_id": str(actor.id),
+                        "comment": comment,
+                    },
+                    status=OUTBOX_PENDING,
+                    attempts=0,
+                    available_at=now,
+                )
+            )
 
         response = DocumentResponse.model_validate(document)
-        now = datetime.now(UTC)
         if key is not None:
             self._db.add(
                 IdempotencyKey(
@@ -219,6 +286,9 @@ class DocumentReviewService:
                 replayed = await self._replay(organization_id, key, operation)
                 if replayed is not None:
                     return replayed
+            raise
+        except Exception:
+            await self._db.rollback()
             raise
         await self._db.refresh(document)
         return response

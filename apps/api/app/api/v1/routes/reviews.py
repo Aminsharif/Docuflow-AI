@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Header
 
 from app.api.deps import DbSession, DocumentDecide, DocumentSubmit
+from app.core.context import get_request_id
 from app.schemas.documents import DocumentResponse
 from app.schemas.reviews import DecisionRequest, DocumentTransitionRequest
 from app.services.reviews import DocumentReviewService
@@ -32,6 +33,7 @@ async def submit_for_approval(
         actor_role=context.membership.role,
         expected_version=payload.version,
         idempotency_key=idempotency_key,
+        request_id=get_request_id(),
     )
 
 
@@ -54,6 +56,7 @@ async def approve_document(
         expected_version=payload.version,
         comment=payload.comment,
         idempotency_key=idempotency_key,
+        request_id=get_request_id(),
     )
 
 
@@ -76,4 +79,5 @@ async def reject_document(
         expected_version=payload.version,
         comment=payload.comment,
         idempotency_key=idempotency_key,
+        request_id=get_request_id(),
     )

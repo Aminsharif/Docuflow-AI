@@ -263,8 +263,48 @@ Added by migration `8390138f09c6` (Phase 3.5). Scoped replay records for review 
 
 Unique: `(organization_id, key)`. Index: `(expires_at)`.
 
-`integrations`, `outbox_events`, `workflow_executions`, `audit_logs` and `demo_sessions` are
-introduced in Phases 3–4. Money columns will use `NUMERIC(18,4)` per ADR-0006.
+### `audit_logs`
+
+Added by migration `f89fb6a7f0c5` (Phase 3.6). Review actions append an audit entry in the same
+transaction.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | UUID | PK |
+| `organization_id` | UUID | FK → organizations, CASCADE |
+| `actor_type` | varchar(20) | `user`, `system` (CHECK) |
+| `actor_id` | UUID | Nullable actor identifier |
+| `action` | varchar(100) | `document.submitted_for_approval`, `document.approved`, `document.rejected` |
+| `resource_type` | varchar(50) | `document` |
+| `resource_id` | UUID | Nullable resource identifier |
+| `metadata_json` | JSONB | Decision, invoice version, comment, target status |
+| `request_id` | varchar(100) | Nullable request correlation id |
+| `created_at` | timestamptz | UTC |
+
+Indexes: `(organization_id, created_at)`, `(resource_type, resource_id)`.
+
+### `outbox_events`
+
+Added by migration `f89fb6a7f0c5` (Phase 3.6). Approve/reject inserts a pending event in the same
+transaction. Dispatch is implemented in Phase 4.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | UUID | PK |
+| `organization_id` | UUID | FK → organizations, CASCADE |
+| `aggregate_type` | varchar(50) | `document` |
+| `aggregate_id` | UUID | Document id |
+| `event_type` | varchar(100) | `document.approved`, `document.rejected` |
+| `payload_json` | JSONB | Document/invoice versions, decision, actor, comment |
+| `status` | varchar(20) | `pending`, `dispatched`, `failed` (CHECK) |
+| `attempts` | integer | CHECK ≥ 0 |
+| `available_at` | timestamptz | Earliest dispatch time |
+| `created_at` | timestamptz | UTC |
+
+Index: `(status, available_at)`.
+
+`integrations`, `workflow_executions` and `demo_sessions` are introduced in Phases 3–4. Money
+columns will use `NUMERIC(18,4)` per ADR-0006.
 
 ## Local setup
 
@@ -295,5 +335,5 @@ uv run alembic revision --autogenerate -m "describe change"
 
 ## Deferred tables
 
-`integrations`, `outbox_events`, `workflow_executions`, `audit_logs` and `demo_sessions` are
-introduced in Phases 3–4. Money columns will use `NUMERIC(18,4)` per ADR-0006.
+`integrations`, `workflow_executions` and `demo_sessions` are introduced in Phases 3–4. Money
+columns will use `NUMERIC(18,4)` per ADR-0006.

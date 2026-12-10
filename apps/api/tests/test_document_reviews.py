@@ -8,7 +8,16 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
-from app.models import Approval, Document, IdempotencyKey, Invoice, Organization, User
+from app.models import (
+    Approval,
+    AuditLog,
+    Document,
+    IdempotencyKey,
+    Invoice,
+    Organization,
+    OutboxEvent,
+    User,
+)
 from app.services.reviews import DocumentReviewService
 
 
@@ -236,6 +245,7 @@ async def test_approval_snapshot_and_comment_are_stored(
         actor_role="approver",
         expected_version=1,
         comment="Looks correct",
+        request_id="req-approval-1",
     )
 
     approval = await db_session.scalar(select(Approval).where(Approval.document_id == document.id))
@@ -244,6 +254,25 @@ async def test_approval_snapshot_and_comment_are_stored(
     assert approval.invoice_version == 1
     assert approval.actor_user_id == user.id
     assert approval.comment == "Looks correct"
+
+    audit = await db_session.scalar(select(AuditLog).where(AuditLog.resource_id == document.id))
+    assert audit is not None
+    assert audit.action == "document.approved"
+    assert audit.actor_id == user.id
+    assert audit.request_id == "req-approval-1"
+    assert audit.metadata_json["decision"] == "approved"
+    assert audit.metadata_json["invoice_version"] == 1
+
+    event = await db_session.scalar(
+        select(OutboxEvent).where(OutboxEvent.aggregate_id == document.id)
+    )
+    assert event is not None
+    assert event.event_type == "document.approved"
+    assert event.status == "pending"
+    assert event.attempts == 0
+    assert event.payload_json["decision"] == "approved"
+    assert event.payload_json["invoice_version"] == 1
+    assert event.payload_json["comment"] == "Looks correct"
 
 
 async def test_rejection_is_recorded(db_session: AsyncSession) -> None:
@@ -263,6 +292,16 @@ async def test_rejection_is_recorded(db_session: AsyncSession) -> None:
     assert approval.decision == "rejected"
     assert approval.comment == "Wrong vendor"
 
+    audit = await db_session.scalar(select(AuditLog).where(AuditLog.resource_id == document.id))
+    assert audit is not None
+    assert audit.action == "document.rejected"
+    event = await db_session.scalar(
+        select(OutboxEvent).where(OutboxEvent.aggregate_id == document.id)
+    )
+    assert event is not None
+    assert event.event_type == "document.rejected"
+    assert event.payload_json["decision"] == "rejected"
+
 
 async def test_submit_does_not_create_an_approval(db_session: AsyncSession) -> None:
     user, organization, document = await _document(db_session)
@@ -276,6 +315,10 @@ async def test_submit_does_not_create_an_approval(db_session: AsyncSession) -> N
     )
 
     assert await _count(db_session, Approval) == 0
+    assert await _count(db_session, OutboxEvent) == 0
+    audit = await db_session.scalar(select(AuditLog).where(AuditLog.resource_id == document.id))
+    assert audit is not None
+    assert audit.action == "document.submitted_for_approval"
 
 
 async def test_idempotent_decision_replays_without_duplicating(
@@ -309,9 +352,43 @@ async def test_idempotent_decision_replays_without_duplicating(
     assert second == first
     assert first.version == 2
     assert await _count(db_session, Approval) == 1
+    assert await _count(db_session, AuditLog) == 1
+    assert await _count(db_session, OutboxEvent) == 1
     await db_session.refresh(document)
     assert document.status == "approved"
     assert document.version == 2
+
+
+async def test_commit_failure_rolls_back_all_decision_rows(
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    user, organization, document = await _document(
+        db_session,
+        status="pending_approval",
+    )
+
+    async def fail_commit() -> None:
+        raise RuntimeError("injected commit failure")
+
+    monkeypatch.setattr(db_session, "commit", fail_commit)
+
+    with pytest.raises(RuntimeError, match="injected commit failure"):
+        await DocumentReviewService(db_session).approve(
+            document.id,
+            actor=user,
+            organization_id=organization.id,
+            actor_role="approver",
+            expected_version=1,
+            comment="Will roll back",
+        )
+
+    await db_session.refresh(document)
+    assert document.status == "pending_approval"
+    assert document.version == 1
+    assert await _count(db_session, Approval) == 0
+    assert await _count(db_session, AuditLog) == 0
+    assert await _count(db_session, OutboxEvent) == 0
 
 
 async def test_idempotency_key_is_scoped_by_organization(

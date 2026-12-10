@@ -56,6 +56,21 @@ Keys are scoped by organization and expire after 24 hours.
 Two concurrent decisions are still guarded by the document row lock and version check; the second
 request cannot apply a second decision.
 
+## Atomic audit and outbox
+
+The decision transaction writes:
+
+1. the document status and version;
+2. the `approvals` row;
+3. an `audit_logs` entry with actor, action, resource, request id and metadata;
+4. a pending `outbox_events` row (`document.approved` or `document.rejected`);
+5. the idempotency record, when supplied.
+
+Any failure rolls back all of them together. Submit writes the document status and an audit entry
+only; it creates no approval or outbox row. The outbox event payload contains the document id,
+document version, invoice version, decision, actor id and comment. Dispatchers and signed webhooks
+arrive in Phase 4; nothing is sent yet.
+
 ## Roles
 
 | Role | Read | Edit invoice | Submit | Approve / reject |
@@ -112,7 +127,7 @@ review_required --submit--> pending_approval --approve--> approved
 
 ## Not implemented yet
 
-- Audit log and atomic outbox event (task 3.6).
+- Outbox dispatch, signed webhooks and workflow execution tracking (Phase 4).
 - Assignment of specific reviewers/approvers and an approvals queue UI (tasks 3.7–3.8).
 - Blocking approval on validation errors; findings currently inform the reviewer but do not gate
   the decision.
