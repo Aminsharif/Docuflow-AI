@@ -67,6 +67,31 @@ Worker/API mapping and persistence arrive with extraction orchestration.
 - Text is not logged or persisted by this stage.
 - PyMuPDF licensing (AGPL/commercial) must be reviewed before commercialization.
 
+## Persistence
+
+`ExtractionPersistenceService` writes run and invoice data:
+
+1. `start_run(document_id, provider, model, schema_version, page_count)` creates a `running` run.
+2. `complete_run(run, InvoiceExtractionV1)` updates the run to `succeeded` and upserts one
+   `invoices` row per document:
+   - first completion creates it at `version=1`; re-extraction increments the version;
+   - all fields map to nullable columns; money uses `NUMERIC(18,4)`, quantities/rates
+     `NUMERIC(18,6)`;
+   - line items are replaced atomically at positions 1..n;
+   - `extraction_run_id` points to the producing run.
+3. `fail_run(run, code, message)` records a sanitized failure and leaves any prior invoice intact.
+4. `get_invoice(document_id)` returns the normalized invoice.
+
+**Raw provider output is not stored.** `extraction_runs.raw_result_reference` is reserved for a
+future opt-in private-storage reference governed by the retention policy. Do not store prompts,
+document text or raw AI responses in the database.
+
+Run + invoice completion is one transaction; on failure it rolls back and the caller can mark the
+run failed. Reprocessing keeps extraction history in `extraction_runs` while the invoice holds the
+latest normalized values.
+
+This stage is not yet wired to jobs or document status transitions (task 2.8).
+
 ## Tests
 
 `apps/api/tests/test_pdf_extraction.py` uses generated fictional PDFs:
@@ -81,7 +106,6 @@ Worker/API mapping and persistence arrive with extraction orchestration.
 ## Not implemented yet
 
 - Wiring into the worker/document pipeline (task 2.8).
-- Persisting extraction runs/invoices (task 2.7).
-- OCR for scanned pages is implemented as an adapter but not yet orchestrated; see
-  [`AI_EXTRACTION.md`](AI_EXTRACTION.md).
-- AI schema validation is implemented, but evaluation and confidence calibration are not.
+- Validation rules and human review.
+- Retention jobs for raw-output references (never populated today).
+- AI evaluation and confidence calibration.

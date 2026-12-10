@@ -138,6 +138,59 @@ Added by migration `33f49f81c4d7` (Phase 2.4).
 
 Index: `(status, available_at)` for SKIP LOCKED claiming.
 
+### `extraction_runs`
+
+Added by migration `aabdaf10a7ad` (Phase 2.7).
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | UUID | PK |
+| `document_id` | UUID | FK → documents, ON DELETE CASCADE |
+| `provider`, `model` | varchar | Provider metadata |
+| `schema_version` | varchar(20) | Extraction schema version |
+| `status` | varchar(20) | `running`, `succeeded`, `failed` (CHECK) |
+| `page_count` | integer | CHECK ≥ 0 |
+| `raw_result_reference` | varchar(255) | Reserved for opt-in raw output in private storage; not populated |
+| `error_code`, `error_message` | varchar | Sanitized failure |
+| `started_at`, `completed_at` | timestamptz | Run timing |
+| `created_at`, `updated_at` | timestamptz | UTC |
+
+Index: `(document_id, created_at)`.
+
+### `invoices`
+
+One normalized invoice per document, updated on reprocessing (version increments).
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | UUID | PK |
+| `organization_id` | UUID | FK → organizations, CASCADE |
+| `document_id` | UUID | FK → documents, CASCADE, **UNIQUE** |
+| `extraction_run_id` | UUID | FK → extraction_runs, SET NULL |
+| `document_type` | varchar(20) | `invoice`, `credit_note`, `unknown` (CHECK) |
+| `vendor_name`, `vendor_address`, `vendor_tax_id` | varchar | Nullable |
+| `invoice_number`, `purchase_order_number` | varchar | Nullable |
+| `invoice_date`, `due_date` | date | Nullable |
+| `currency` | varchar(3) | CHECK null or length 3 |
+| `subtotal`, `discount_total`, `tax_total`, `total` | NUMERIC(18,4) | Decimal only |
+| `payment_terms` | varchar(500) | Nullable |
+| `version` | integer | Starts at 1; increments on re-extraction |
+| `created_at`, `updated_at` | timestamptz | UTC |
+
+Index: `(organization_id, created_at)`.
+
+### `invoice_items`
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | UUID | PK |
+| `invoice_id` | UUID | FK → invoices, CASCADE, indexed |
+| `position` | integer | 1-based; CHECK > 0; unique per invoice |
+| `description` | varchar(500) | Nullable |
+| `quantity`, `tax_rate` | NUMERIC(18,6) | Nullable |
+| `unit_price`, `line_total` | NUMERIC(18,4) | Nullable |
+| `created_at`, `updated_at` | timestamptz | UTC |
+
 ## Local setup
 
 The local PostgreSQL 18 instance hosts two dedicated databases:
@@ -167,7 +220,6 @@ uv run alembic revision --autogenerate -m "describe change"
 
 ## Deferred tables
 
-`extraction_runs`, `invoices`, `invoice_items`, `validation_results`,
-`approvals`, `field_changes`, `integrations`, `outbox_events`, `workflow_executions`,
-`audit_logs`, `idempotency_keys` and `demo_sessions` are introduced in Phases 2–4.
-Money columns will use `NUMERIC(18,4)` per ADR-0006.
+`validation_results`, `approvals`, `field_changes`, `integrations`, `outbox_events`,
+`workflow_executions`, `audit_logs`, `idempotency_keys` and `demo_sessions` are introduced in
+Phases 2–4. Money columns will use `NUMERIC(18,4)` per ADR-0006.

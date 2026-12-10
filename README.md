@@ -22,10 +22,10 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 > login/registration, an organization switcher and a dashboard, using the generated
 > `packages/api-client`. A Docker Compose local stack runs PostgreSQL, API, worker and web.
 > A GitHub Actions CI baseline covers backend, frontend and API-contract drift.
-> **OCR and AI extraction adapters are implemented but are not wired into the processing pipeline;
-> validation, review and automation do not exist yet.** The worker polls a durable PostgreSQL job
-> queue but no production handlers are registered yet, and nothing has been deployed. No accuracy,
-> customer, savings or production claims are made.
+> **OCR and AI extraction adapters and normalized invoice persistence are implemented, but the
+> processing pipeline is not wired yet; validation, review and automation do not exist.** The
+> worker polls a durable PostgreSQL job queue but no production handlers are registered yet, and
+> nothing has been deployed. No accuracy, customer, savings or production claims are made.
 
 The product and architecture baseline is [`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md). Discovery
 findings and the phased build plan are in [`docs/REPOSITORY_AUDIT.md`](docs/REPOSITORY_AUDIT.md)

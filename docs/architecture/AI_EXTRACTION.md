@@ -91,7 +91,6 @@ PDF page limits. All provider tests use mocked transports.
 ## Not implemented yet
 
 - Wiring into the worker/document pipeline (task 2.8).
-- Persisting extraction runs, invoices and line items (task 2.7).
 - Provider confidence/evidence fields, evaluations and cost metering.
 - Live provider integration and prompt/model tuning.
 - OCR batching, image dimension limits, malware scanning.

@@ -375,5 +375,6 @@ task 1.3 needs a PostgreSQL role able to create `docuflow_dev` and `docuflow_tes
 | 2026-12-10 | 2.4 Durable job queue and worker | Complete | `jobs` migration, `FOR UPDATE SKIP LOCKED` claiming with leases, attempt tracking, jittered exponential backoff, terminal failures, lease recovery, worker loop; 11 new tests (121 backend total) |
 | 2026-12-10 | 2.5 PDF text extraction | Complete | `DocumentTextExtractor` contract, PyMuPDF per-page text extraction in a worker thread, page/text limits, scanned detection, corrupt/encrypted handling, 8 fictional-PDF tests (129 backend total) |
 | 2026-12-10 | 2.6 OCR and AI extraction adapters | Complete | Versioned `InvoiceExtractionV1` schema, Decimal/date/currency validation, OpenAI HTTP client, vision OCR adapter, structured JSON extraction, prompt-injection wrapping, retry classification, 21 mocked tests (150 backend total) |
-| — | 2.7 Persist extraction runs and invoices | Next | `extraction_runs`, `invoices`, `invoice_items`, Decimal persistence, raw-output policy |
+| 2026-12-10 | 2.7 Persist extraction runs and invoices | Complete | `extraction_runs`, `invoices`, `invoice_items` migration, run lifecycle helpers, one invoice per document with versioning, atomic item replacement, Decimal/NUMERIC persistence, no raw output storage, 4 persistence tests (154 backend total) |
+| — | 2.8 Processing orchestration and retry | Next | Wire extraction job, document state transitions, failures/retries, API process/retry endpoints |
 
