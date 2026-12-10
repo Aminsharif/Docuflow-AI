@@ -14,8 +14,8 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 
 > **Status:** Phase 0 (discovery), Phase 1 (foundation), Phase 2 (document processing) and
 > Phase 3 (validation, review and approval) are complete. Phase 4 (n8n automation) is in progress:
-> encrypted integration configuration, durable outbox dispatch, HMAC-signed deliveries and
-> retry/dead-letter handling are implemented.
+> encrypted integration configuration, durable outbox dispatch, HMAC-signed deliveries,
+> retry/dead-letter handling and the importable WF-01 sandbox workflow are implemented.
 > The API skeleton (`apps/api`) runs with health/readiness/version endpoints, PostgreSQL
 > models, Alembic migrations, cookie-session authentication with Argon2id and CSRF, and
 > organizations with server-side role-based access. The web app (`apps/web`) provides
@@ -29,12 +29,11 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 > Reviewers can read and edit invoices with optimistic concurrency, line-item replacement and
 > field-change history. Approved review actions are role-gated: reviewers submit, approvers decide,
 > viewers are read-only; decisions store an actor/comment/invoice-version snapshot and support
-> idempotent retries. Approval decisions also write an audit entry and a pending outbox event in
-> the same transaction.
+> idempotent retries. Approval decisions also write an audit entry and an outbox event in the same
+> transaction.
 > **Live OpenAI calls have not been made; tests use mocked providers.**
-> The n8n sandbox workflow, authenticated callbacks, execution history and customer workflows do
-> not exist yet. Nothing has been deployed. No accuracy, customer, savings or production claims are
-> made.
+> Authenticated callbacks, execution history, workflow activation and customer workflows do not
+> exist yet. Nothing has been deployed. No accuracy, customer, savings or production claims are made.
 
 The product and architecture baseline is [`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md). Discovery
 findings and the phased build plan are in [`docs/REPOSITORY_AUDIT.md`](docs/REPOSITORY_AUDIT.md)
@@ -220,6 +219,7 @@ not installed.
 | [`docs/architecture/VALIDATION.md`](docs/architecture/VALIDATION.md) | Deterministic validation rules, severity and finding contract |
 | [`docs/architecture/OUTBOX.md`](docs/architecture/OUTBOX.md) | Atomic decision, audit log and outbox events |
 | [`docs/architecture/INTEGRATIONS.md`](docs/architecture/INTEGRATIONS.md) | Integration secrets, encryption, masking and test connections |
+| [`docs/n8n/WF-01-INVOICE-APPROVED.md`](docs/n8n/WF-01-INVOICE-APPROVED.md) | Sandbox workflow signature verification and deduplication |
 | [`docs/deployment/LOCAL_DEVELOPMENT.md`](docs/deployment/LOCAL_DEVELOPMENT.md) | Compose and native local workflows |
 | [`docs/testing/CI.md`](docs/testing/CI.md) | GitHub Actions jobs, contract drift and gaps |
 

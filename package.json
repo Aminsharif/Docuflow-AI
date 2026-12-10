@@ -16,6 +16,7 @@
     "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "format": "npm run format --workspaces --if-present",
-    "generate:api": "npm run generate --workspace @docuflow/api-client"
+    "generate:api": "npm run generate --workspace @docuflow/api-client",
+    "test:n8n": "node --test n8n/tests/wf-01-verification.test.mjs"
   }
 }
