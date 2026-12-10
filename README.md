@@ -13,10 +13,11 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 ```
 
 > **Status:** Phase 0 (discovery) and Phase 1 (foundation) are complete. Phase 2 (document
-> processing) is in progress: private storage and secure invoice upload are implemented.
+> processing) is in progress: private storage, secure invoice upload, document list/detail,
+> lifecycle transitions and authorization-gated downloads are implemented.
 > The API skeleton (`apps/api`) runs with health/readiness/version endpoints, PostgreSQL
-> models, an initial Alembic migration, cookie-session authentication with Argon2id and CSRF,
-> and organizations with server-side role-based access. The web scaffold (`apps/web`) provides
+> models, Alembic migrations, cookie-session authentication with Argon2id and CSRF, and
+> organizations with server-side role-based access. The web scaffold (`apps/web`) provides
 > login/registration, an organization switcher and a dashboard, using the generated
 > `packages/api-client`. A Docker Compose local stack runs PostgreSQL, API, worker and web.
 > A GitHub Actions CI baseline covers backend, frontend and API-contract drift.
@@ -192,6 +193,7 @@ not installed.
 | [`docs/api/DOCUMENTS.md`](docs/api/DOCUMENTS.md) | Secure invoice upload and file validation |
 | [`docs/architecture/FRONTEND.md`](docs/architecture/FRONTEND.md) | Next.js structure, auth flow and testing |
 | [`docs/architecture/STORAGE.md`](docs/architecture/STORAGE.md) | Object storage adapters, keys and configuration |
+| [`docs/architecture/STATE_MACHINES.md`](docs/architecture/STATE_MACHINES.md) | Document and workflow lifecycle rules |
 | [`docs/deployment/LOCAL_DEVELOPMENT.md`](docs/deployment/LOCAL_DEVELOPMENT.md) | Compose and native local workflows |
 | [`docs/testing/CI.md`](docs/testing/CI.md) | GitHub Actions jobs, contract drift and gaps |
 

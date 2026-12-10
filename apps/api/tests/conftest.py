@@ -96,6 +96,33 @@ async def auth_client(auth_app: FastAPI) -> AsyncIterator[AsyncClient]:
 
 
 @pytest.fixture
+def storage_app_factory(
+    auth_app_factory: Callable[..., FastAPI],
+    tmp_path: Path,
+) -> Callable[..., FastAPI]:
+    def _factory(**overrides: object) -> FastAPI:
+        return auth_app_factory(
+            local_storage_path=str(tmp_path / "storage"),
+            **overrides,
+        )
+
+    return _factory
+
+
+@pytest.fixture
+async def storage_client(
+    storage_app_factory: Callable[..., FastAPI],
+) -> AsyncIterator[tuple[AsyncClient, FastAPI]]:
+    app = storage_app_factory()
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    async with AsyncClient(transport=transport, base_url="http://testserver") as http_client:
+        yield http_client, app
+    engine = getattr(app.state, "engine", None)
+    if engine is not None:
+        await engine.dispose()
+
+
+@pytest.fixture
 async def db_session(
     test_database_url: str,
     migrated_database: None,

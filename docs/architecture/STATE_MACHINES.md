@@ -1,0 +1,64 @@
+# State Machines
+
+DocuFlow separates the **document lifecycle** from the **workflow execution lifecycle**. A
+single column cannot represent both; automation failure must never undo approval.
+
+## Document lifecycle
+
+Implemented in `apps/api/app/domain/documents.py`; persisted in `documents.status`.
+
+```text
+uploaded -> queued -> processing -> review_required -> pending_approval -> approved
+                         |                |                  |                 |
+                         v                v                  v                 v
+                       failed          rejected          rejected      automation_pending
+                         |                                                   |
+                         +--> queued (authorized retry)          completed <--+--> automation_failed
+                                                                                   |
+                                                                       automation_pending (retry)
+```
+
+| Current | Allowed next |
+|---|---|
+| `uploaded` | `queued` |
+| `queued` | `processing`, `failed` |
+| `processing` | `review_required`, `pending_approval`, `failed` |
+| `review_required` | `processing`, `pending_approval`, `rejected` |
+| `pending_approval` | `approved`, `rejected` |
+| `approved` | `automation_pending`, `completed` |
+| `automation_pending` | `completed`, `automation_failed` |
+| `automation_failed` | `automation_pending` |
+| `failed` | `queued` (authorized retry) |
+| `rejected` | — (terminal) |
+| `completed` | — (terminal) |
+
+Rules:
+
+- Transitions are validated in the domain layer; callers cannot set arbitrary statuses.
+- Illegal transitions raise `InvalidDocumentTransition` (mapped to `409 invalid_transition` in
+  services).
+- Every successful status change increments `documents.version` for optimistic concurrency.
+- Approval and its outbox event will be one transaction (Phase 3).
+- Automation failure updates execution state and may move the document to `automation_failed`;
+  it never changes `approved` back.
+
+`failed -> queued` is an explicit retry extension beyond the master-plan diagram; it is the only
+additional edge.
+
+## Workflow execution lifecycle
+
+Deferred to Phase 4 (`workflow_executions` table). Planned states:
+
+```text
+pending -> dispatched -> running -> succeeded
+                         |        -> failed
+                         |        -> timed_out
+                         -> retry_scheduled -> dispatched
+```
+
+Execution state is independent of document approval state.
+
+## Tests
+
+- `tests/test_document_lifecycle.py` covers the transition matrix, terminal states, unknown
+  states, version increments and invalid-transition errors.

@@ -1,5 +1,6 @@
 """Document upload service."""
 
+import uuid
 from contextlib import suppress
 
 from fastapi import UploadFile
@@ -7,8 +8,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.errors import AppError
-from app.domain.documents import DocumentStatus
+from app.domain.documents import (
+    DocumentStatus,
+    InvalidDocumentTransition,
+    ensure_transition,
+)
 from app.models import Document, Organization, User
+from app.repositories.documents import DocumentRepository
 from app.services.file_validation import validate_upload
 from app.storage.base import ObjectStorage, StorageError
 from app.storage.keys import build_object_key
@@ -24,6 +30,43 @@ class DocumentService:
         self._db = session
         self._settings = settings
         self._storage = storage
+        self._documents = DocumentRepository(session)
+
+    async def list_for_organization(
+        self,
+        organization_id: uuid.UUID,
+        *,
+        limit: int,
+        offset: int,
+        status: DocumentStatus | None = None,
+    ) -> tuple[list[Document], int]:
+        return await self._documents.list_for_organization(
+            organization_id,
+            limit=limit,
+            offset=offset,
+            status=status,
+        )
+
+    async def transition(
+        self,
+        document: Document,
+        target: DocumentStatus,
+    ) -> Document:
+        try:
+            ensure_transition(document.status, target)
+        except InvalidDocumentTransition as exc:
+            raise AppError(
+                "invalid_transition",
+                str(exc),
+                status_code=409,
+                details={"from": document.status, "to": target.value},
+            ) from exc
+
+        document.status = target.value
+        document.version += 1
+        await self._db.commit()
+        await self._db.refresh(document)
+        return document
 
     async def upload(
         self,

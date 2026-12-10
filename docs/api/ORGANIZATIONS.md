@@ -33,6 +33,7 @@ Defined once in `app/domain/roles.py` and enforced by FastAPI dependencies, not 
 | `organization.manage` | Yes | Yes | No | No | No |
 | `members.manage` | Yes | Yes | No | No | No |
 | `documents.upload` | Yes | Yes | Yes | Yes | No |
+| `documents.read` | Yes | Yes | Yes | Yes | Yes |
 
 Document-specific permissions (upload, edit, approve, automation, audit) are added with those
 features. An unknown or missing role grants nothing.

@@ -3,32 +3,21 @@
 import base64
 import hashlib
 import uuid
-from collections.abc import AsyncIterator
 
-import pymupdf
 import pytest
 from fastapi import FastAPI
 from httpx import AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
-from tests.helpers import client_for, execute, post, register, request_with_csrf, scalar
+from tests.document_helpers import create_org, make_pdf, upload_invoice
+from tests.helpers import client_for, execute, register, scalar
 
 from app.services.file_validation import detect_mime_type
 
 PNG_BYTES = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="
 )
-
-
-def make_pdf(pages: int = 1) -> bytes:
-    document = pymupdf.open()  # type: ignore[no-untyped-call]
-    try:
-        for _ in range(pages):
-            document.new_page()
-        return bytes(document.tobytes())
-    finally:
-        document.close()  # type: ignore[no-untyped-call]
 
 
 @pytest.fixture(autouse=True)
@@ -50,35 +39,8 @@ async def clean_document_tables(
         await engine.dispose()
 
 
-@pytest.fixture
-def storage_app_factory(auth_app_factory: object, tmp_path: object) -> object:
-    def _factory(**overrides: object) -> FastAPI:
-        return auth_app_factory(  # type: ignore[operator]
-            local_storage_path=str(tmp_path / "storage"),  # type: ignore[operator]
-            **overrides,
-        )
-
-    return _factory
-
-
-@pytest.fixture
-async def storage_client(
-    storage_app_factory: object,
-) -> AsyncIterator[tuple[AsyncClient, FastAPI]]:
-    app = storage_app_factory()  # type: ignore[operator]
-    async with client_for(app) as client:
-        yield client, app
-    engine = getattr(app.state, "engine", None)
-    if engine is not None:
-        await engine.dispose()
-
-
 async def _create_org(client: AsyncClient, email: str = "owner@example.com") -> str:
-    registered = await register(client, email=email)
-    assert registered.status_code == 201
-    created = await post(client, "/api/v1/organizations", json={"name": "Upload Org"})
-    assert created.status_code == 201
-    return str(created.json()["id"])
+    return await create_org(client, email=email)
 
 
 async def _upload(
@@ -89,11 +51,12 @@ async def _upload(
     filename: str = "invoice.pdf",
     mime_type: str = "application/pdf",
 ) -> object:
-    return await request_with_csrf(
+    return await upload_invoice(
         client,
-        "POST",
-        f"/api/v1/organizations/{organization_id}/documents",
-        files={"file": (filename, data, mime_type)},
+        organization_id,
+        data=data,
+        filename=filename,
+        mime_type=mime_type,
     )
 
 

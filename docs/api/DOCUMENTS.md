@@ -53,6 +53,65 @@ curl -b cookies.txt \
 
 `storage_key` is never returned.
 
+## Read endpoints
+
+| Method | Path | Permission |
+|---|---|---|
+| GET | `/api/v1/organizations/{organization_id}/documents` | `documents.read` |
+| GET | `/api/v1/documents/{document_id}` | `documents.read` |
+| POST | `/api/v1/documents/{document_id}/download-url` | `documents.read` |
+| GET | `/api/v1/documents/{document_id}/content` | `documents.read` |
+
+All roles (Owner, Admin, Reviewer, Approver, Viewer) can read and download. Non-members and
+suspended memberships receive `404`; the API does not confirm that a document exists.
+
+### List
+
+Query parameters:
+
+| Name | Default | Notes |
+|---|---|---|
+| `limit` | 20 | 1–100 |
+| `offset` | 0 | ≥ 0 |
+| `status` | — | One of the document lifecycle states; invalid values return 422 |
+
+Items are ordered newest first. Response:
+
+```json
+{ "items": [ … ], "total": 42, "limit": 20, "offset": 0 }
+```
+
+### Detail
+
+`GET /documents/{id}` returns the same fields as the upload response. Cross-organization access is
+hidden with `404`.
+
+## Download authorization
+
+Authorization always happens **before** a URL is generated.
+
+`POST /documents/{id}/download-url` returns one of:
+
+```json
+{ "url": "https://…r2…", "mode": "presigned", "expires_in_seconds": 300 }
+```
+
+```json
+{
+  "url": "/api/v1/documents/{id}/content",
+  "mode": "authenticated",
+  "expires_in_seconds": null
+}
+```
+
+- **R2:** a short-lived presigned GET URL (`PRESIGN_TTL_SECONDS`, 60–3600).
+- **Local:** an authenticated API path; the browser must keep the session cookie.
+
+`GET /documents/{id}/content` streams the bytes through the API, sets
+`Content-Disposition: attachment` (RFC 5987 filename), `Cache-Control: private, no-store`,
+`X-Content-Type-Options: nosniff` and a restrictive `Content-Security-Policy`. Missing storage
+objects return `404`; storage failures return `503`.
+
 ## Validation
 
 | Control | Behaviour |
@@ -110,7 +169,9 @@ belongs to deterministic validation (Phase 3), where it will be a review warning
 
 ## Not implemented yet
 
-- Document list/detail and download endpoints.
 - Background processing/queueing after upload (the document stays `uploaded`).
 - Duplicate candidate warnings, antivirus scanning, image dimension limits.
-- Upload UI in the web app.
+- Upload/read UI in the web app.
+- Audit-log entries for document reads/downloads.
+
+See [`../architecture/STATE_MACHINES.md`](../architecture/STATE_MACHINES.md) for lifecycle rules.

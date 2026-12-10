@@ -14,7 +14,8 @@ from app.core.config import Settings
 from app.core.errors import AppError
 from app.db.session import get_db_session
 from app.domain.roles import Permission, has_permission
-from app.models import Organization, OrganizationMember, User
+from app.models import Document, Organization, OrganizationMember, User
+from app.repositories.documents import DocumentRepository
 from app.repositories.memberships import MembershipRepository
 from app.repositories.organizations import OrganizationRepository
 from app.services.auth import AuthenticatedUser, AuthService
@@ -166,4 +167,71 @@ OrgMembersRead = Annotated[
 OrgDocumentsUpload = Annotated[
     OrganizationContext,
     Depends(require_org_permission(Permission.DOCUMENTS_UPLOAD)),
+]
+OrgDocumentsRead = Annotated[
+    OrganizationContext,
+    Depends(require_org_permission(Permission.DOCUMENTS_READ)),
+]
+
+
+@dataclass(frozen=True)
+class DocumentContext:
+    document: Document
+    organization: Organization
+    membership: OrganizationMember
+    user: User
+
+
+def _document_not_found() -> AppError:
+    return AppError("not_found", "Document not found.", status_code=404)
+
+
+async def get_document_context(
+    document_id: uuid.UUID,
+    auth: CurrentAuth,
+    session: DbSession,
+) -> DocumentContext:
+    document = await DocumentRepository(session).get_by_id(document_id)
+    if document is None:
+        raise _document_not_found()
+
+    try:
+        organization_context = await build_org_context(
+            session,
+            document.organization_id,
+            auth.user,
+        )
+    except AppError as exc:
+        if exc.status_code == 404:
+            raise _document_not_found() from None
+        raise
+
+    return DocumentContext(
+        document=document,
+        organization=organization_context.organization,
+        membership=organization_context.membership,
+        user=auth.user,
+    )
+
+
+def require_document_permission(
+    permission: Permission,
+) -> Callable[..., Awaitable[DocumentContext]]:
+    async def _dependency(
+        context: Annotated[DocumentContext, Depends(get_document_context)],
+    ) -> DocumentContext:
+        if not has_permission(context.membership.role, permission):
+            raise AppError(
+                "forbidden",
+                "You do not have permission to perform this action.",
+                status_code=403,
+            )
+        return context
+
+    return _dependency
+
+
+DocumentRead = Annotated[
+    DocumentContext,
+    Depends(require_document_permission(Permission.DOCUMENTS_READ)),
 ]

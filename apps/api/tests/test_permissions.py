@@ -11,19 +11,33 @@ def test_managers_can_manage_organization_and_members(role: str) -> None:
     assert has_permission(role, Permission.ORGANIZATION_MANAGE)
     assert has_permission(role, Permission.MEMBERS_READ)
     assert has_permission(role, Permission.MEMBERS_MANAGE)
+    assert has_permission(role, Permission.DOCUMENTS_UPLOAD)
+    assert has_permission(role, Permission.DOCUMENTS_READ)
 
 
-@pytest.mark.parametrize("role", ["reviewer", "approver", "viewer"])
-def test_non_managers_can_read_but_not_manage(role: str) -> None:
+@pytest.mark.parametrize("role", ["reviewer", "approver"])
+def test_reviewers_and_approvers_can_upload_and_read(role: str) -> None:
     assert has_permission(role, Permission.ORGANIZATION_READ)
     assert has_permission(role, Permission.MEMBERS_READ)
+    assert has_permission(role, Permission.DOCUMENTS_UPLOAD)
+    assert has_permission(role, Permission.DOCUMENTS_READ)
     assert not has_permission(role, Permission.ORGANIZATION_MANAGE)
     assert not has_permission(role, Permission.MEMBERS_MANAGE)
+
+
+def test_viewer_is_read_only() -> None:
+    assert has_permission("viewer", Permission.ORGANIZATION_READ)
+    assert has_permission("viewer", Permission.MEMBERS_READ)
+    assert has_permission("viewer", Permission.DOCUMENTS_READ)
+    assert not has_permission("viewer", Permission.DOCUMENTS_UPLOAD)
+    assert not has_permission("viewer", Permission.ORGANIZATION_MANAGE)
+    assert not has_permission("viewer", Permission.MEMBERS_MANAGE)
 
 
 def test_every_defined_role_has_permissions() -> None:
     for role in ORGANIZATION_ROLES:
         assert has_permission(role, Permission.ORGANIZATION_READ)
+        assert has_permission(role, Permission.DOCUMENTS_READ)
 
 
 def test_unknown_role_has_no_permissions() -> None:
