@@ -10,6 +10,7 @@ from app import __version__
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 Environment = Literal["development", "test", "staging", "production"]
+StorageBackend = Literal["local", "r2"]
 
 _DEFAULT_APP_SECRET = "dev-only-change-me"
 
@@ -46,6 +47,15 @@ class Settings(BaseSettings):
     session_ttl_minutes: int = Field(default=720, gt=0)
     cookie_secure: bool = False
 
+    storage_backend: StorageBackend = "local"
+    local_storage_path: str = "./.local-storage"
+    presign_ttl_seconds: int = Field(default=300, gt=0, le=3600)
+    r2_account_id: str | None = None
+    r2_access_key_id: str | None = None
+    r2_secret_access_key: str | None = None
+    r2_bucket: str | None = None
+    r2_endpoint: str | None = None
+
     login_rate_limit_attempts: int = Field(default=10, gt=0)
     login_rate_limit_window_seconds: int = Field(default=300, gt=0)
     registration_rate_limit_attempts: int = Field(default=5, gt=0)
@@ -62,6 +72,23 @@ class Settings(BaseSettings):
                 raise ValueError("APP_SECRET_KEY must be set in production.")
             if not self.cookie_secure:
                 raise ValueError("COOKIE_SECURE must be true in production.")
+            if self.storage_backend != "r2":
+                raise ValueError("STORAGE_BACKEND must be r2 in production.")
+
+        if self.storage_backend == "r2":
+            missing = [
+                name
+                for name, value in {
+                    "R2_ACCOUNT_ID": self.r2_account_id,
+                    "R2_ACCESS_KEY_ID": self.r2_access_key_id,
+                    "R2_SECRET_ACCESS_KEY": self.r2_secret_access_key,
+                    "R2_BUCKET": self.r2_bucket,
+                }.items()
+                if not value
+            ]
+            if missing:
+                raise ValueError(f"R2 storage requires: {', '.join(missing)}.")
+
         return self
 
 

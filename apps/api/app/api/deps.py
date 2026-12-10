@@ -18,6 +18,7 @@ from app.models import Organization, OrganizationMember, User
 from app.repositories.memberships import MembershipRepository
 from app.repositories.organizations import OrganizationRepository
 from app.services.auth import AuthenticatedUser, AuthService
+from app.storage.base import ObjectStorage
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "TRACE"})
 
@@ -70,6 +71,13 @@ async def get_current_user(
     auth: Annotated[AuthenticatedUser, Depends(get_current_auth)],
 ) -> User:
     return auth.user
+
+
+def get_storage(request: Request) -> ObjectStorage:
+    return cast(ObjectStorage, request.app.state.storage)
+
+
+StorageDep = Annotated[ObjectStorage, Depends(get_storage)]
 
 
 CurrentAuth = Annotated[AuthenticatedUser, Depends(get_current_auth)]

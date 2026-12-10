@@ -13,6 +13,7 @@ from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
 from app.core.rate_limit import SlidingWindowRateLimiter
 from app.db.session import create_engine, create_session_factory
+from app.storage.factory import create_storage
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +51,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = resolved
     app.state.engine = engine
     app.state.session_factory = session_factory
+    app.state.storage = create_storage(resolved)
     app.state.login_rate_limiter = SlidingWindowRateLimiter(
         limit=resolved.login_rate_limit_attempts,
         window_seconds=resolved.login_rate_limit_window_seconds,

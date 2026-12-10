@@ -12,8 +12,9 @@ upload -> AI extraction -> deterministic validation -> human review/edit
        -> human approval/rejection -> signed n8n automation -> execution history + audit trail
 ```
 
-> **Status:** Phase 0 (discovery) and Phase 1 (foundation) are complete; the Phase 1 exit gate
-> is awaiting human review.
+> **Status:** Phase 0 (discovery) and Phase 1 (foundation) are complete. Phase 2 (document
+> processing) is in progress; task 2.1 adds the private object-storage abstraction
+> (local filesystem + R2).
 > The API skeleton (`apps/api`) runs with health/readiness/version endpoints, PostgreSQL
 > models, an initial Alembic migration, cookie-session authentication with Argon2id and CSRF,
 > and organizations with server-side role-based access. The web scaffold (`apps/web`) provides
@@ -189,6 +190,7 @@ not installed.
 | [`docs/api/ORGANIZATIONS.md`](docs/api/ORGANIZATIONS.md) | Organizations, roles and tenant isolation |
 | [`docs/api/CLIENT.md`](docs/api/CLIENT.md) | Generated typed client, CSRF and regeneration |
 | [`docs/architecture/FRONTEND.md`](docs/architecture/FRONTEND.md) | Next.js structure, auth flow and testing |
+| [`docs/architecture/STORAGE.md`](docs/architecture/STORAGE.md) | Object storage adapters, keys and configuration |
 | [`docs/deployment/LOCAL_DEVELOPMENT.md`](docs/deployment/LOCAL_DEVELOPMENT.md) | Compose and native local workflows |
 | [`docs/testing/CI.md`](docs/testing/CI.md) | GitHub Actions jobs, contract drift and gaps |
 
