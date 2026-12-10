@@ -41,7 +41,7 @@ or external-action decisions.
 
 | # | Threat | Current controls | Residual risk / next action |
 |---|---|---|---|
-| 1 | Cross-tenant data exposure | Organization-scoped dependencies; every org/document query scoped by membership; cross-org resources return `404`; unique org/member constraints; automated cross-tenant tests | App-level scoping only; no PostgreSQL row-level security. Task 5.3 expands the IDOR matrix. |
+| 1 | Cross-tenant data exposure | Organization-scoped dependencies; every org/document query scoped by membership; cross-org resources return `404`; unique org/member constraints; 41-case automated cross-tenant/IDOR matrix | App-level scoping only; no PostgreSQL row-level security. The matrix covers every current route (task 5.3). |
 | 2 | Malicious file upload | Extension + declared MIME + magic-byte checks; 10 MB and 25-page limits; random private keys; PyMuPDF parsing in a worker thread; no public bucket | No malware scanner, parser sandbox or image-dimension limits. Must be closed before arbitrary public demo uploads (5.2/5.4/5.8). |
 | 3 | Prompt injection in documents | Explicit extraction-only system prompts; document text delimited and labelled untrusted; no tools/functions; Pydantic schema validation; AI never approves or triggers actions | Provider/model behavior can still be manipulated; evaluation/red-team coverage is task 5.5. |
 | 4 | Webhook spoofing/replay | HMAC-SHA256 over version/timestamp/raw body; constant-time verification; ±300 s replay window; stable event IDs; duplicate callback idempotency; authenticated callback route outside CSRF | No separate callback secret/rotation overlap; n8n dedup uses static data and can race. Tasks 4.4/4.5/4.7; rotation remains future work. |
@@ -142,9 +142,11 @@ document ownership and return `404` when the resource is not visible.
 | Organization id resolved from path, not trusted body | Yes |
 | Membership role checked on every org-scoped route | Yes |
 | Document routes resolve document then check membership | Yes |
-| Cross-org resources return `404` | Yes (covered by automated tests) |
+| Cross-org resources return `404` | Yes (41-case matrix in `test_tenant_isolation.py`) |
 | Integration/execution queries scoped by organization | Yes |
 | Callback verifies execution ↔ event ↔ integration organization | Yes |
+| Foreign ids used with the caller's own organization path | Denied with `404` by resource-level scoping |
+| Same-org insufficient roles | Denied with `403` for viewer, reviewer and approver matrices |
 | PostgreSQL RLS | Not implemented; residual risk |
 | Object storage keys are random and private | Yes; production R2 required |
 
@@ -198,6 +200,7 @@ Security-relevant automated coverage:
 |---|---|
 | Auth, CSRF, sessions, rate limits | `test_auth.py`, `test_errors.py`, `test_permissions.py` |
 | Cross-tenant documents/downloads | `test_uploads.py`, `test_document_reads.py` |
+| Cross-tenant/IDOR matrix (all current routes, mixed paths, lists, roles, callback) | `test_tenant_isolation.py` |
 | Validation/invoice/review authorization | `test_validation_routes.py`, `test_invoice_routes.py`, `test_review_routes.py` |
 | Integrations/executions | `test_integration_routes.py`, `test_execution_history_routes.py` |
 | Webhook failures/replay/approval immutability | `test_outbox_dispatcher.py`, `test_workflow_callbacks.py`, `test_failure_scenarios.py` |
@@ -227,7 +230,7 @@ cd ../.. && npm test && npm run test:n8n
 |---|---|---|---|
 | Threat model and controls | Implementation agent | 2026-12-10 | Complete |
 | Route-by-route authorization review | Implementation agent | 2026-12-10 | Complete |
-| Cross-tenant test evidence review | Implementation agent | 2026-12-10 | Complete for implemented routes |
+| Cross-tenant test evidence review | Implementation agent | 2026-12-10 | Complete: 41-case matrix across all current routes |
 | Product-owner security acceptance | Pending | — | Required before any public deployment |
 
 This sign-off covers engineering review of the current code only. It does not replace a penetration
