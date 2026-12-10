@@ -9,6 +9,8 @@ from fastapi import APIRouter, Depends
 
 from app.api.deps import require_csrf
 from app.api.v1.routes import (
+    approvals,
+    audit,
     auth,
     documents,
     extractions,
@@ -30,3 +32,5 @@ api_router.include_router(validations.router)
 api_router.include_router(invoices.router)
 api_router.include_router(reviews.router)
 api_router.include_router(extractions.router)
+api_router.include_router(approvals.router)
+api_router.include_router(audit.router)

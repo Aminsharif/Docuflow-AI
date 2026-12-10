@@ -16,6 +16,10 @@ export type ValidationReport = Schemas["ValidationResponse"];
 export type ValidationFinding = Schemas["ValidationFindingResponse"];
 export type ExtractionRun = Schemas["ExtractionRunResponse"];
 export type ExtractionRunList = Schemas["ExtractionRunListResponse"];
+export type ApprovalQueueItem = Schemas["ApprovalQueueItem"];
+export type ApprovalQueue = Schemas["ApprovalQueueResponse"];
+export type AuditLogItem = Schemas["AuditLogItem"];
+export type AuditLogList = Schemas["AuditLogListResponse"];
 
 export type OrganizationRole = "owner" | "admin" | "reviewer" | "approver" | "viewer";
 
@@ -90,6 +94,22 @@ export interface DocumentListQuery {
   status?: string;
 }
 
+export interface ApprovalListQuery {
+  status?: "all" | "pending_approval" | "approved" | "rejected";
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export interface AuditLogQuery {
+  action?: string;
+  resource_type?: string;
+  resource_id?: string;
+  actor_id?: string;
+  limit?: number;
+  offset?: number;
+}
+
 export interface ApiClient {
   auth: {
     me: () => Promise<User>;
@@ -140,6 +160,18 @@ export interface ApiClient {
   };
   extractions: {
     list: (documentId: string, limit?: number) => Promise<ExtractionRunList>;
+  };
+  approvals: {
+    list: (
+      organizationId: string,
+      query?: ApprovalListQuery,
+    ) => Promise<ApprovalQueue>;
+  };
+  activity: {
+    list: (
+      organizationId: string,
+      query?: AuditLogQuery,
+    ) => Promise<AuditLogList>;
   };
 }
 
@@ -339,6 +371,36 @@ export function createApiClient(config: ApiClientConfig = {}): ApiClient {
         request<ExtractionRunList>(
           `/documents/${encodeURIComponent(documentId)}/extractions`,
           { query: { limit } },
+        ),
+    },
+    approvals: {
+      list: (organizationId, query) =>
+        request<ApprovalQueue>(
+          `/organizations/${encodeURIComponent(organizationId)}/approvals`,
+          {
+            query: {
+              status: query?.status,
+              q: query?.q,
+              limit: query?.limit,
+              offset: query?.offset,
+            },
+          },
+        ),
+    },
+    activity: {
+      list: (organizationId, query) =>
+        request<AuditLogList>(
+          `/organizations/${encodeURIComponent(organizationId)}/audit-logs`,
+          {
+            query: {
+              action: query?.action,
+              resource_type: query?.resource_type,
+              resource_id: query?.resource_id,
+              actor_id: query?.actor_id,
+              limit: query?.limit,
+              offset: query?.offset,
+            },
+          },
         ),
     },
   };

@@ -39,9 +39,9 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Documents", href: "/documents", icon: FileText },
-  { label: "Approvals", icon: CheckSquare, soon: true },
+  { label: "Approvals", href: "/approvals", icon: CheckSquare },
   { label: "Automation", icon: Workflow, soon: true },
-  { label: "Activity", icon: Activity, soon: true },
+  { label: "Activity", href: "/activity", icon: Activity },
   { label: "Settings", icon: Settings, soon: true },
 ];
 

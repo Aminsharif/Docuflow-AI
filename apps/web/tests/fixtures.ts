@@ -1,4 +1,6 @@
 import type {
+  ApprovalQueueItem,
+  AuditLogItem,
   Document,
   Invoice,
   ValidationReport,
@@ -50,8 +52,7 @@ export const INVOICE: Invoice = {
   ],
 };
 
-export const VALIDATION: ValidationReport = {
-  document_id: DOCUMENT.id,
+export const VALIDATION: ValidationReport = {  document_id: DOCUMENT.id,
   invoice_id: INVOICE.id,
   invoice_version: 1,
   findings: [
@@ -70,4 +71,32 @@ export const VALIDATION: ValidationReport = {
   warning_count: 0,
   info_count: 0,
   has_errors: true,
+};
+
+export const APPROVAL_ITEM: ApprovalQueueItem = {
+  document_id: DOCUMENT.id,
+  filename: DOCUMENT.filename,
+  status: "pending_approval",
+  document_version: 4,
+  vendor_name: INVOICE.vendor_name,
+  invoice_number: INVOICE.invoice_number,
+  currency: INVOICE.currency,
+  total: INVOICE.total,
+  invoice_version: INVOICE.version,
+  submitted_at: "2026-12-10T11:00:00Z",
+  created_at: DOCUMENT.created_at,
+};
+
+export const AUDIT_ITEM: AuditLogItem = {
+  id: "44444444-4444-4444-4444-444444444444",
+  actor_type: "user",
+  actor_id: "55555555-5555-5555-5555-555555555555",
+  actor_name: "Approver",
+  actor_email: "approver@example.com",
+  action: "document.approved",
+  resource_type: "document",
+  resource_id: DOCUMENT.id,
+  metadata: { decision: "approved", comment: "Checked the source" },
+  request_id: "req-1",
+  created_at: "2026-12-10T11:05:00Z",
 };

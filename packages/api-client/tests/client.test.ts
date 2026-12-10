@@ -205,4 +205,37 @@ describe("createApiClient", () => {
       items: [],
     });
   });
+
+  it("encodes approvals queue filters", async () => {
+    const fetchImpl = fetchMock(async (input) => {
+      expect(String(input)).toBe(
+        "/api/v1/organizations/org-1/approvals?status=pending_approval&q=alpha&limit=10&offset=0",
+      );
+      return jsonResponse({ items: [], total: 0, limit: 10, offset: 0 });
+    });
+    const api = createApiClient({ fetchImpl });
+
+    await expect(
+      api.approvals.list("org-1", {
+        status: "pending_approval",
+        q: "alpha",
+        limit: 10,
+        offset: 0,
+      }),
+    ).resolves.toMatchObject({ total: 0 });
+  });
+
+  it("encodes audit timeline filters", async () => {
+    const fetchImpl = fetchMock(async (input) => {
+      expect(String(input)).toBe(
+        "/api/v1/organizations/org-1/audit-logs?action=document.approved&limit=20",
+      );
+      return jsonResponse({ items: [], total: 0, limit: 20, offset: 0 });
+    });
+    const api = createApiClient({ fetchImpl });
+
+    await expect(
+      api.activity.list("org-1", { action: "document.approved", limit: 20 }),
+    ).resolves.toMatchObject({ total: 0 });
+  });
 });

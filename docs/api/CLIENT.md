@@ -49,6 +49,8 @@ await api.invoices.update(invoice.document_id, { version: invoice.version, total
 await api.reviews.approve(invoice.document_id, 4, "Checked against the source");
 const validation = await api.validations.get(invoice.document_id);
 const runs = await api.extractions.list(invoice.document_id);
+const queue = await api.approvals.list(created.id, { status: "pending_approval" });
+const activity = await api.activity.list(created.id, { action: "document.approved" });
 ```
 
 | Group | Methods |
@@ -60,6 +62,8 @@ const runs = await api.extractions.list(invoice.document_id);
 | `validations` | `get`, `revalidate` |
 | `reviews` | `submit`, `approve`, `reject` |
 | `extractions` | `list` |
+| `approvals` | `list` |
+| `activity` | `list` |
 
 | Config | Default | Purpose |
 |---|---|---|
@@ -95,7 +99,7 @@ npm run test --workspace @docuflow/api-client
 
 Covered: current-user request, CSRF bootstrap and header injection, error-envelope mapping,
 204 handling, validation messaging, network-failure mapping, list filters, invoice PATCH,
-review decisions and extraction history.
+review decisions, extraction history, approvals filters and audit filters.
 
 ## Known limitations
 

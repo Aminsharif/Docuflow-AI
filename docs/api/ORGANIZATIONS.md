@@ -38,6 +38,7 @@ Defined once in `app/domain/roles.py` and enforced by FastAPI dependencies, not 
 | `documents.submit` | Yes | Yes | Yes | No | No |
 | `documents.decide` | Yes | Yes | No | Yes | No |
 | `documents.process` | Yes | Yes | Yes | Yes | No |
+| `audit.read` | Yes | Yes | Yes | Yes | No |
 
 Document-specific permissions (edit, approve, automation, audit) are added with those features.
 An unknown or missing role grants nothing.

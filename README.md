@@ -20,8 +20,8 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 > organizations with server-side role-based access. The web app (`apps/web`) provides
 > login/registration, an organization switcher, a dashboard, a document list and a review screen
 > with source preview, editable fields and line items, validation findings and processing history,
-> using the generated `packages/api-client`. A Docker Compose local stack runs PostgreSQL, API,
-> worker and web.
+> plus an approvals queue and audit timeline, using the generated `packages/api-client`. A Docker
+> Compose local stack runs PostgreSQL, API, worker and web.
 > A GitHub Actions CI baseline covers backend, frontend and API-contract drift.
 > Uploads are queued, processed by the worker, persisted as normalized invoices and validated by
 > deterministic rules; findings are stored and exposed through read/revalidate endpoints.
@@ -204,6 +204,8 @@ not installed.
 | [`docs/api/CLIENT.md`](docs/api/CLIENT.md) | Generated typed client, CSRF and regeneration |
 | [`docs/api/DOCUMENTS.md`](docs/api/DOCUMENTS.md) | Secure invoice upload and file validation |
 | [`docs/api/INVOICES.md`](docs/api/INVOICES.md) | Invoice read/edit, concurrency and field history |
+| [`docs/api/APPROVALS.md`](docs/api/APPROVALS.md) | Approvals queue filters and pagination |
+| [`docs/api/ACTIVITY.md`](docs/api/ACTIVITY.md) | Audit timeline API and roles |
 | [`docs/api/REVIEWS.md`](docs/api/REVIEWS.md) | Submit, approve/reject and review role matrix |
 | [`docs/api/VALIDATION.md`](docs/api/VALIDATION.md) | Stored validation findings and revalidation |
 | [`docs/architecture/FRONTEND.md`](docs/architecture/FRONTEND.md) | Next.js structure, auth flow and testing |

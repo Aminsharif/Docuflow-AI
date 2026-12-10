@@ -14,3 +14,5 @@ export const invoicesApi = client.invoices;
 export const validationsApi = client.validations;
 export const reviewsApi = client.reviews;
 export const extractionsApi = client.extractions;
+export const approvalsApi = client.approvals;
+export const activityApi = client.activity;

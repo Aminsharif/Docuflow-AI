@@ -20,9 +20,12 @@ scaffold: authentication, an organization switcher and a dashboard.
 apps/web/
   app/
     (auth)/login, (auth)/register, (auth)/layout.tsx
-    (app)/dashboard, (app)/documents, (app)/documents/[documentId], (app)/layout.tsx
+    (app)/dashboard, (app)/documents, (app)/documents/[documentId],
+    (app)/approvals, (app)/activity, (app)/layout.tsx
     layout.tsx, page.tsx, globals.css
   components/
+    activity/        audit timeline
+    approvals/       decision queue cards
     auth/            login/register forms (presentational + submit callback)
     documents/       status badge, invoice editor, actions, validation, history
     layout/          app shell and organization switcher
@@ -102,6 +105,19 @@ The page shows:
 After a save or review action the page refreshes the invoice, validation and history. Mutations
 always go through the API; hiding a button is not treated as authorization.
 
+## Approvals queue
+
+`/approvals` is available to Owner, Admin and Approver. It lists documents for the active
+organization with status, search, pagination and oldest-first pending ordering. Each card shows the
+vendor, invoice number and total, links to the review page, and supports approve/reject with an
+optional comment. A stale version shows the API error and refreshes the queue.
+
+## Activity
+
+`/activity` is available to Owner, Admin, Reviewer and Approver. It renders the audit timeline with
+actor, action, timestamp, document link and decision comments, with an action filter and
+pagination. Invoice `field_changes` are not part of this timeline yet.
+
 ## Design system
 
 - Navy (`#0b1f3a`) primary, white/slate surfaces, restrained blue accents.
@@ -125,10 +141,11 @@ npm run test --workspace @docuflow/api-client
 
 Implemented component tests: button interaction/disabled state, login form submission and API
 error display/validation messaging, organization switcher selection/empty state, invoice editor
-save/conflict/read-only states, validation panel counts/revalidate, and document action role/state
-gating. The API client package adds ten tests for CSRF bootstrapping, error envelopes, 204
-responses, network failures, document filters, invoice PATCH, review decisions and extraction
-history.
+save/conflict/read-only states, validation panel counts/revalidate, document action role/state
+gating, approvals queue decisions/empty/error states, and activity timeline rendering. The API
+client package adds twelve tests for CSRF bootstrapping, error envelopes, 204 responses, network
+failures, document filters, invoice PATCH, review decisions, extraction history, approvals filters
+and audit filters.
 
 ## Configuration
 
@@ -146,9 +163,10 @@ Next reads `.env*` from `apps/web`, not the repository root.
 
 - No server-side session guard or server-rendered data fetching; pages hydrate client-side.
 - No Playwright E2E suite yet (planned for Phase 5).
-- Approvals and Activity navigation remain disabled placeholders until task 3.8.
+- Automation navigation remains a disabled placeholder until Phase 4.
 - There is no upload UI yet; documents are uploaded through the API.
 - Document pages do not poll; users refresh manually after queued processing.
+- Activity covers review actions only, not field edits.
 - No dark mode, internationalisation, or offline behaviour.
 - The API contract is generated from FastAPI/OpenAPI into `packages/api-client`; committed
   generated files can drift until the CI check in task 1.9.

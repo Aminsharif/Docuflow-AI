@@ -1,4 +1,8 @@
 export type {
+  ApprovalQueue,
+  ApprovalQueueItem,
+  AuditLogItem,
+  AuditLogList,
   Document,
   DocumentList,
   DownloadUrl,

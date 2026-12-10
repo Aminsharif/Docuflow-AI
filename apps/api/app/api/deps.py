@@ -172,6 +172,14 @@ OrgDocumentsRead = Annotated[
     OrganizationContext,
     Depends(require_org_permission(Permission.DOCUMENTS_READ)),
 ]
+OrgDecide = Annotated[
+    OrganizationContext,
+    Depends(require_org_permission(Permission.DOCUMENTS_DECIDE)),
+]
+OrgAuditRead = Annotated[
+    OrganizationContext,
+    Depends(require_org_permission(Permission.AUDIT_READ)),
+]
 
 
 @dataclass(frozen=True)
