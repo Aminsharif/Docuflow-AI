@@ -1,18 +1,34 @@
 """Submit, approve and reject routes."""
 
-from typing import Annotated
+from typing import Annotated, cast
 
-from fastapi import APIRouter, Header
+from fastapi import APIRouter, Header, Request
 
-from app.api.deps import DbSession, DocumentDecide, DocumentSubmit
+from app.api.deps import DbSession, DocumentContext, DocumentDecide, DocumentSubmit
+from app.core.config import Settings
 from app.core.context import get_request_id
 from app.schemas.documents import DocumentResponse
 from app.schemas.reviews import DecisionRequest, DocumentTransitionRequest
+from app.services.rate_limit import RateLimiter
 from app.services.reviews import DocumentReviewService
 
 router = APIRouter(tags=["reviews"])
 
 IdempotencyHeader = Annotated[str | None, Header(alias="Idempotency-Key")]
+
+
+async def _enforce_limit(
+    request: Request,
+    context: DocumentContext,
+    session: DbSession,
+) -> None:
+    settings = cast(Settings, request.app.state.settings)
+    await RateLimiter(session, settings).check(
+        "review.action",
+        f"{context.organization.id}:{context.user.id}",
+        limit=settings.review_rate_limit_attempts,
+        window_seconds=settings.review_rate_limit_window_seconds,
+    )
 
 
 @router.post(
@@ -21,11 +37,13 @@ IdempotencyHeader = Annotated[str | None, Header(alias="Idempotency-Key")]
     summary="Submit a reviewed document for approval",
 )
 async def submit_for_approval(
+    request: Request,
     context: DocumentSubmit,
     session: DbSession,
     payload: DocumentTransitionRequest,
     idempotency_key: IdempotencyHeader = None,
 ) -> DocumentResponse:
+    await _enforce_limit(request, context, session)
     return await DocumentReviewService(session).submit_for_approval(
         context.document.id,
         actor=context.user,
@@ -43,11 +61,13 @@ async def submit_for_approval(
     summary="Approve a pending document",
 )
 async def approve_document(
+    request: Request,
     context: DocumentDecide,
     session: DbSession,
     payload: DecisionRequest,
     idempotency_key: IdempotencyHeader = None,
 ) -> DocumentResponse:
+    await _enforce_limit(request, context, session)
     return await DocumentReviewService(session).approve(
         context.document.id,
         actor=context.user,
@@ -66,11 +86,13 @@ async def approve_document(
     summary="Reject a document under review or pending approval",
 )
 async def reject_document(
+    request: Request,
     context: DocumentDecide,
     session: DbSession,
     payload: DecisionRequest,
     idempotency_key: IdempotencyHeader = None,
 ) -> DocumentResponse:
+    await _enforce_limit(request, context, session)
     return await DocumentReviewService(session).reject(
         context.document.id,
         actor=context.user,

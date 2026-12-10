@@ -46,7 +46,7 @@ or external-action decisions.
 | 3 | Prompt injection in documents | Explicit extraction-only system prompts; document text delimited and labelled untrusted; no tools/functions; Pydantic schema validation; AI never approves or triggers actions | Provider/model behavior can still be manipulated; evaluation/red-team coverage is task 5.5. |
 | 4 | Webhook spoofing/replay | HMAC-SHA256 over version/timestamp/raw body; constant-time verification; ±300 s replay window; stable event IDs; duplicate callback idempotency; authenticated callback route outside CSRF | No separate callback secret/rotation overlap; n8n dedup uses static data and can race. Tasks 4.4/4.5/4.7; rotation remains future work. |
 | 5 | Credential leakage | Secrets only server-side; integration config AES-GCM encrypted; masked API responses; JSON log allowlist; httpx request logging suppressed; `.env` git-ignored | Key rotation/rewrap not implemented; no external secrets manager integration. |
-| 6 | Brute force/abuse | Login/registration/upload sliding-window limits; generic auth errors; upload size/page caps | Limits are in-process and per worker; process/retry/revalidate/review/integration/callback routes lack dedicated limits and quotas. Task 5.2. |
+| 6 | Brute force/abuse | PostgreSQL-backed shared fixed-window limits for login, registration, upload (user + organization quota), process, revalidate, review, integration management, execution retry and callbacks; `429` with `Retry-After`; hashed counter keys | Fixed-window boundary bursts and trusted-proxy IP handling remain; demo quotas are task 5.4. |
 | 7 | Data loss | PostgreSQL transactions; object storage writes before commit with best-effort cleanup; outbox/execution records persisted | No encrypted off-server backups or restore drill (6.3); no retention/deletion policy (5.8). |
 | 8 | Session theft / CSRF | Opaque server-side sessions; HttpOnly session cookie; Secure in production; SameSite=Lax; double-submit CSRF on unsafe API routes; session revocation/logout-all | No device management, MFA or anomaly detection. ADR-0002 scope. |
 | 9 | SSRF via integration test/dispatch | Production requires HTTPS and rejects literal private/loopback IPs; URL credentials rejected; timeouts; no redirects | Hostname DNS rebinding/internal-host resolution is not blocked; no outbound allowlist. Tighten before untrusted integration administration (5.2). |
@@ -213,7 +213,7 @@ cd ../.. && npm test && npm run test:n8n
 ## Residual risks blocking public deployment
 
 1. No malware scanning/parser isolation for arbitrary uploads.
-2. In-process-only rate limits and missing quotas on several action routes.
+2. Fixed-window rate-limit boundary bursts, trusted-proxy IP handling and demo quotas.
 3. No demo isolation/session quotas/cleanup.
 4. No retention/deletion tooling or privacy notice.
 5. No encrypted backups/restore drill.

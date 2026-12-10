@@ -14,8 +14,9 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 
 > **Status:** Phase 0 (discovery), Phase 1 (foundation), Phase 2 (document processing) and
 > Phase 3 (validation, review and approval) are complete. Phase 4 (n8n automation) is complete.
-> Phase 5 (security, demo and QA) is in progress: the threat model and route-by-route
-> authorization review are documented; hardening, demo isolation, evaluation and E2E work remain.
+> Phase 5 (security, demo and QA) is in progress: the threat model, route authorization review and
+> shared PostgreSQL rate limiting are implemented; tenant-test expansion, demo isolation, evaluation
+> and E2E work remain.
 > The API skeleton (`apps/api`) runs with health/readiness/version endpoints, PostgreSQL
 > models, Alembic migrations, cookie-session authentication with Argon2id and CSRF, and
 > organizations with server-side role-based access. The web app (`apps/web`) provides
@@ -222,6 +223,7 @@ not installed.
 | [`docs/architecture/OUTBOX.md`](docs/architecture/OUTBOX.md) | Atomic decision, audit log and outbox events |
 | [`docs/architecture/INTEGRATIONS.md`](docs/architecture/INTEGRATIONS.md) | Integration secrets, encryption, masking and test connections |
 | [`docs/architecture/WORKFLOWS.md`](docs/architecture/WORKFLOWS.md) | Workflow execution lifecycle and isolation |
+| [`docs/architecture/RATE_LIMITING.md`](docs/architecture/RATE_LIMITING.md) | Shared rate limits, quotas and 429 behaviour |
 | [`docs/n8n/WF-01-INVOICE-APPROVED.md`](docs/n8n/WF-01-INVOICE-APPROVED.md) | Sandbox workflow signature verification and deduplication |
 | [`docs/testing/FAILURE_SCENARIOS.md`](docs/testing/FAILURE_SCENARIOS.md) | Duplicate, replay, retry and dead-letter scenario coverage |
 | [`docs/security/SECURITY.md`](docs/security/SECURITY.md) | Threat model, controls and route authorization checklist |

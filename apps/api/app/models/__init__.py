@@ -12,6 +12,7 @@ from app.models.job import Job
 from app.models.membership import OrganizationMember
 from app.models.organization import Organization
 from app.models.outbox import OutboxEvent
+from app.models.rate_limit import RateLimitCounter
 from app.models.user import User
 from app.models.user_session import UserSession
 from app.models.validation import ValidationResult
@@ -32,6 +33,7 @@ __all__ = [
     "Organization",
     "OrganizationMember",
     "OutboxEvent",
+    "RateLimitCounter",
     "User",
     "UserSession",
     "ValidationResult",

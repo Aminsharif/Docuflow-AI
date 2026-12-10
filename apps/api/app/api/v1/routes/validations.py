@@ -8,6 +8,7 @@ from app.api.deps import DbSession, DocumentProcess, DocumentRead
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.schemas.validation import ValidationFindingResponse, ValidationResponse
+from app.services.rate_limit import RateLimiter
 from app.services.validation import ValidationBundle, ValidationService
 
 router = APIRouter(tags=["validation"])
@@ -75,7 +76,12 @@ async def revalidate(
     context: DocumentProcess,
     session: DbSession,
 ) -> ValidationResponse:
-    bundle = await ValidationService(session, _settings(request)).validate_document(
-        context.document.id
+    settings = _settings(request)
+    await RateLimiter(session, settings).check(
+        "document.revalidate",
+        f"{context.organization.id}:{context.user.id}",
+        limit=settings.validation_rate_limit_attempts,
+        window_seconds=settings.validation_rate_limit_window_seconds,
     )
+    bundle = await ValidationService(session, settings).validate_document(context.document.id)
     return _response(bundle)

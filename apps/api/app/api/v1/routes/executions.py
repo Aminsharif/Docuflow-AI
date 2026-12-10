@@ -1,21 +1,23 @@
 """Workflow execution history and retry routes."""
 
 import uuid
-from typing import Annotated, Literal
+from typing import Annotated, Literal, cast
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Query, Request, status
 
 from app.api.deps import (
     DbSession,
     OrgIntegrationsManage,
     OrgIntegrationsRead,
 )
+from app.core.config import Settings
 from app.core.context import get_request_id
 from app.schemas.executions import (
     WorkflowExecutionListResponse,
     WorkflowExecutionResponse,
 )
 from app.services.executions import ExecutionRecord, WorkflowExecutionService
+from app.services.rate_limit import RateLimiter
 
 router = APIRouter(tags=["workflow-executions"])
 
@@ -103,10 +105,18 @@ async def get_execution(
     summary="Retry a failed workflow execution",
 )
 async def retry_execution(
+    request: Request,
     context: OrgIntegrationsManage,
     session: DbSession,
     execution_id: uuid.UUID,
 ) -> WorkflowExecutionResponse:
+    settings = cast(Settings, request.app.state.settings)
+    await RateLimiter(session, settings).check(
+        "execution.retry",
+        f"{context.organization.id}:{context.user.id}",
+        limit=settings.execution_retry_rate_limit_attempts,
+        window_seconds=settings.execution_retry_rate_limit_window_seconds,
+    )
     record = await WorkflowExecutionService(session).retry(
         context.organization.id,
         execution_id,

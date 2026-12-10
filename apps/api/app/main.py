@@ -12,7 +12,6 @@ from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
-from app.core.rate_limit import SlidingWindowRateLimiter
 from app.db.session import create_engine, create_session_factory
 from app.jobs.queue import JobQueue
 from app.jobs.registry import JobRegistry
@@ -57,18 +56,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.storage = create_storage(resolved)
     app.state.job_queue = (
         JobQueue(session_factory, resolved, JobRegistry()) if session_factory is not None else None
-    )
-    app.state.login_rate_limiter = SlidingWindowRateLimiter(
-        limit=resolved.login_rate_limit_attempts,
-        window_seconds=resolved.login_rate_limit_window_seconds,
-    )
-    app.state.registration_rate_limiter = SlidingWindowRateLimiter(
-        limit=resolved.registration_rate_limit_attempts,
-        window_seconds=resolved.registration_rate_limit_window_seconds,
-    )
-    app.state.upload_rate_limiter = SlidingWindowRateLimiter(
-        limit=resolved.upload_rate_limit_attempts,
-        window_seconds=resolved.upload_rate_limit_window_seconds,
     )
     app.add_middleware(RequestContextMiddleware)
     register_exception_handlers(app)

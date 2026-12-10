@@ -26,8 +26,9 @@ async def clean_auth_tables(
         async with engine.begin() as connection:
             await connection.execute(
                 text(
-                    "TRUNCATE TABLE invitations, organization_members, sessions, "
-                    "users, organizations RESTART IDENTITY CASCADE"
+                    "TRUNCATE TABLE rate_limit_counters, invitations, "
+                    "organization_members, sessions, users, organizations "
+                    "RESTART IDENTITY CASCADE"
                 )
             )
     finally:
@@ -292,7 +293,10 @@ async def test_login_is_rate_limited(
     auth_app_factory: object,
     test_database_url: str,
 ) -> None:
-    app = auth_app_factory(login_rate_limit_attempts=2)  # type: ignore[operator]
+    app = auth_app_factory(
+        login_rate_limit_attempts=2,
+        rate_limit_enabled=True,
+    )  # type: ignore[operator]
     transport = ASGITransport(app=app, raise_app_exceptions=False)
     try:
         async with AsyncClient(transport=transport, base_url="http://testserver") as client:

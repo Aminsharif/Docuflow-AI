@@ -31,8 +31,9 @@ async def clean_document_tables(
         async with engine.begin() as connection:
             await connection.execute(
                 text(
-                    "TRUNCATE TABLE documents, jobs, invitations, organization_members, "
-                    "sessions, users, organizations RESTART IDENTITY CASCADE"
+                    "TRUNCATE TABLE rate_limit_counters, documents, jobs, "
+                    "invitations, organization_members, sessions, users, organizations "
+                    "RESTART IDENTITY CASCADE"
                 )
             )
     finally:
@@ -274,7 +275,10 @@ async def test_upload_page_limit(
 async def test_upload_rate_limit(
     storage_app_factory: object,
 ) -> None:
-    app = storage_app_factory(upload_rate_limit_attempts=1)  # type: ignore[operator]
+    app = storage_app_factory(
+        upload_rate_limit_attempts=1,
+        rate_limit_enabled=True,
+    )  # type: ignore[operator]
     try:
         async with client_for(app) as client:
             organization_id = await _create_org(client)

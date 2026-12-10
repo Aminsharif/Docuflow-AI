@@ -18,6 +18,7 @@ from app.schemas.integrations import (
     IntegrationUpdate,
 )
 from app.services.integrations import IntegrationService
+from app.services.rate_limit import RateLimiter
 
 router = APIRouter(tags=["integrations"])
 
@@ -28,6 +29,20 @@ def _settings(request: Request) -> Settings:
 
 def _service(request: Request, session: DbSession) -> IntegrationService:
     return IntegrationService(session, _settings(request))
+
+
+async def _enforce_manage_limit(
+    request: Request,
+    context: OrgIntegrationsManage,
+    session: DbSession,
+) -> None:
+    settings = _settings(request)
+    await RateLimiter(session, settings).check(
+        "integrations.manage",
+        f"{context.organization.id}:{context.user.id}",
+        limit=settings.integration_rate_limit_attempts,
+        window_seconds=settings.integration_rate_limit_window_seconds,
+    )
 
 
 @router.get(
@@ -73,6 +88,7 @@ async def create_integration(
     session: DbSession,
     payload: IntegrationCreate,
 ) -> IntegrationResponse:
+    await _enforce_manage_limit(request, context, session)
     return await _service(request, session).create(
         context.organization.id,
         payload,
@@ -91,6 +107,7 @@ async def update_integration(
     integration_id: uuid.UUID,
     payload: IntegrationUpdate,
 ) -> IntegrationResponse:
+    await _enforce_manage_limit(request, context, session)
     return await _service(request, session).update(
         context.organization.id,
         integration_id,
@@ -109,6 +126,7 @@ async def test_integration(
     session: DbSession,
     integration_id: uuid.UUID,
 ) -> IntegrationResponse:
+    await _enforce_manage_limit(request, context, session)
     return await _service(request, session).test_connection(
         context.organization.id,
         integration_id,

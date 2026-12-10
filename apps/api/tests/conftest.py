@@ -61,6 +61,9 @@ _AUTH_DEFAULTS: dict[str, object] = {
     "cookie_secure": False,
     "log_level": "CRITICAL",
     "registration_rate_limit_attempts": 100,
+    # Integration tests explicitly enable rate limiting where they exercise it;
+    # this avoids cross-test shared counters for unrelated request flows.
+    "rate_limit_enabled": False,
 }
 
 

@@ -1,5 +1,6 @@
 """Document upload and read routes."""
 
+import uuid
 from typing import Annotated, Literal, cast
 from urllib.parse import quote
 
@@ -17,7 +18,6 @@ from app.api.deps import (
 )
 from app.core.config import Settings
 from app.core.errors import AppError
-from app.core.rate_limit import SlidingWindowRateLimiter
 from app.domain.documents import (
     DocumentStatus,
     InvalidDocumentTransition,
@@ -32,6 +32,7 @@ from app.schemas.documents import (
     DownloadUrlResponse,
 )
 from app.services.documents import DocumentService
+from app.services.rate_limit import RateLimiter
 from app.storage.base import StorageError, StorageNotFound
 
 router = APIRouter(tags=["documents"])
@@ -54,8 +55,19 @@ async def upload_document(
     storage: StorageDep,
     file: Annotated[UploadFile, File(description="PDF, JPG or PNG invoice")],
 ) -> DocumentResponse:
-    limiter = cast(SlidingWindowRateLimiter, request.app.state.upload_rate_limiter)
-    limiter.check(f"upload:{context.organization.id}:{context.user.id}")
+    limiter = RateLimiter(session, _settings(request))
+    await limiter.check(
+        "upload.user",
+        f"{context.organization.id}:{context.user.id}",
+        limit=_settings(request).upload_rate_limit_attempts,
+        window_seconds=_settings(request).upload_rate_limit_window_seconds,
+    )
+    await limiter.check(
+        "upload.organization",
+        str(context.organization.id),
+        limit=_settings(request).upload_org_quota_per_hour,
+        window_seconds=3600,
+    )
 
     service = DocumentService(
         session,
@@ -115,7 +127,17 @@ async def _queue_for_processing(
     session: DbSession,
     *,
     allowed: set[DocumentStatus],
+    scope: str,
+    actor_id: uuid.UUID,
 ) -> DocumentResponse:
+    settings = _settings(request)
+    await RateLimiter(session, settings).check(
+        scope,
+        f"{document.organization_id}:{actor_id}",
+        limit=settings.process_rate_limit_attempts,
+        window_seconds=settings.process_rate_limit_window_seconds,
+    )
+
     current = DocumentStatus(document.status)
     if current not in allowed:
         raise AppError(
@@ -169,6 +191,8 @@ async def process_document(
         context.document,
         session,
         allowed={DocumentStatus.UPLOADED},
+        scope="document.process",
+        actor_id=context.user.id,
     )
 
 
@@ -188,6 +212,8 @@ async def retry_document(
         context.document,
         session,
         allowed={DocumentStatus.FAILED},
+        scope="document.process",
+        actor_id=context.user.id,
     )
 
 

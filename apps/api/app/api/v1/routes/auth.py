@@ -6,13 +6,13 @@ from fastapi import APIRouter, Depends, Request, Response, status
 
 from app.api.deps import DbSession, get_current_auth
 from app.core.config import Settings
-from app.core.rate_limit import SlidingWindowRateLimiter
 from app.core.security import (
     generate_csrf_token,
     hash_client_ip,
 )
 from app.schemas.auth import CsrfResponse, LoginRequest, RegisterRequest, UserResponse
 from app.services.auth import AuthenticatedUser, AuthService
+from app.services.rate_limit import RateLimiter
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -87,14 +87,6 @@ def _clear_auth_cookies(response: Response, settings: Settings) -> None:
     )
 
 
-def _login_limiter(request: Request) -> SlidingWindowRateLimiter:
-    return cast(SlidingWindowRateLimiter, request.app.state.login_rate_limiter)
-
-
-def _registration_limiter(request: Request) -> SlidingWindowRateLimiter:
-    return cast(SlidingWindowRateLimiter, request.app.state.registration_rate_limiter)
-
-
 @router.get("/csrf", response_model=CsrfResponse, summary="Issue a CSRF token")
 async def issue_csrf(request: Request, response: Response) -> CsrfResponse:
     settings = _settings(request)
@@ -117,7 +109,12 @@ async def register(
     session: DbSession,
 ) -> UserResponse:
     settings = _settings(request)
-    _registration_limiter(request).check(f"register:{_client_ip(request)}")
+    await RateLimiter(session, settings).check(
+        "auth.register",
+        _client_ip(request),
+        limit=settings.registration_rate_limit_attempts,
+        window_seconds=settings.registration_rate_limit_window_seconds,
+    )
 
     service = AuthService(session, settings)
     user = await service.register(
@@ -146,7 +143,12 @@ async def login(
 ) -> UserResponse:
     settings = _settings(request)
     normalized_email = str(payload.email).strip().lower()
-    _login_limiter(request).check(f"login:{_client_ip(request)}:{normalized_email}")
+    await RateLimiter(session, settings).check(
+        "auth.login",
+        f"{_client_ip(request)}:{normalized_email}",
+        limit=settings.login_rate_limit_attempts,
+        window_seconds=settings.login_rate_limit_window_seconds,
+    )
 
     service = AuthService(session, settings)
     user = await service.authenticate(

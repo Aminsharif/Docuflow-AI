@@ -8,6 +8,7 @@ from app.api.deps import DbSession
 from app.core.config import Settings
 from app.schemas.callbacks import WorkflowCallbackResponse
 from app.services.callbacks import WorkflowCallbackService
+from app.services.rate_limit import RateLimiter
 
 router = APIRouter(tags=["automation-callbacks"])
 
@@ -22,6 +23,13 @@ async def n8n_callback(
     session: DbSession,
 ) -> WorkflowCallbackResponse:
     settings = cast(Settings, request.app.state.settings)
+    client_ip = request.client.host if request.client is not None else "unknown"
+    await RateLimiter(session, settings).check(
+        "callback.n8n",
+        client_ip,
+        limit=settings.callback_rate_limit_attempts,
+        window_seconds=settings.callback_rate_limit_window_seconds,
+    )
     raw_body = await request.body()
     execution = await WorkflowCallbackService(session, settings).handle(
         raw_body,

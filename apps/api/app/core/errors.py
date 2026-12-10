@@ -40,12 +40,14 @@ class AppError(Exception):
         *,
         status_code: int = 400,
         details: Any = None,
+        headers: dict[str, str] | None = None,
     ) -> None:
         super().__init__(message)
         self.code = code
         self.message = message
         self.status_code = status_code
         self.details = details
+        self.headers = headers
 
 
 def _request_id(request: Request) -> str | None:
@@ -62,6 +64,7 @@ def _error_response(
     message: str,
     request_id: str | None,
     details: Any = None,
+    headers: dict[str, str] | None = None,
 ) -> JSONResponse:
     content = {
         "error": {
@@ -71,8 +74,10 @@ def _error_response(
             "request_id": request_id,
         }
     }
-    headers = {"X-Request-ID": request_id} if request_id else None
-    return JSONResponse(status_code=status_code, content=content, headers=headers)
+    response_headers = dict(headers or {})
+    if request_id:
+        response_headers["X-Request-ID"] = request_id
+    return JSONResponse(status_code=status_code, content=content, headers=response_headers or None)
 
 
 async def _handle_app_error(request: Request, exc: Exception) -> JSONResponse:
@@ -84,6 +89,7 @@ async def _handle_app_error(request: Request, exc: Exception) -> JSONResponse:
         message=exc.message,
         details=exc.details,
         request_id=_request_id(request),
+        headers=exc.headers,
     )
 
 
