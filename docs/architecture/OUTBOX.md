@@ -66,18 +66,60 @@ Outbox only decisions create events. The dispatcher (`OutboxDispatcher`, task 4.
 ```
 
 `data` is an explicit allowlist; unexpected payload keys are dropped. Decimals are strings, dates
-are ISO-8601, and the original file is never sent. A successful 2xx marks the event `dispatched`;
-missing integration, HTTP errors and network errors mark it `failed` with a sanitized message.
-Attempts and lock fields are persisted.
+are ISO-8601, and the original file is never sent.
 
-Status lifecycle (task 4.2):
+## Signing
+
+Each delivery signs the exact body bytes and timestamp with the integration secret:
+
+```text
+canonical = "v1." + timestamp + "." + raw_json_body
+signature = hex(HMAC-SHA256(secret, canonical))
+```
+
+Headers:
+
+| Header | Value |
+|---|---|
+| `X-DocuFlow-Event-Id` | outbox event id |
+| `X-DocuFlow-Event-Type` | `document.approved` / `document.rejected` |
+| `X-DocuFlow-Timestamp` | Unix seconds |
+| `X-DocuFlow-Signature` | `v1=<hex>` |
+| `X-DocuFlow-Trace-Id` | same as event id |
+| `Content-Type` | `application/json` |
+
+The n8n workflow must verify the signature with a constant-time comparison and reject timestamps
+outside ±300 seconds (task 4.4). The sender never logs the secret or full webhook URL.
+
+## Retry policy
+
+| Outcome | Result |
+|---|---|
+| 2xx | `dispatched` |
+| 408, 425, 429, 5xx, timeout/network error | retryable |
+| other 4xx / 3xx | terminal `failed` |
+| missing integration / unreadable config | terminal `failed` |
+
+Retries use exponential backoff with jitter:
+
+```text
+delay = min(outbox_retry_max_seconds,
+            outbox_retry_base_seconds * 2^(attempt-1)) * (0.5 + 0.5 * random())
+```
+
+`attempts` increments per claim. When attempts reach `OUTBOX_MAX_ATTEMPTS`, the event becomes
+`dead_letter` with `Retries exhausted: …`. Stale `dispatching` claims older than
+`OUTBOX_LEASE_SECONDS` are reclaimed to `pending`; exhausted stale claims become `dead_letter`.
+
+Status lifecycle:
 
 ```text
 pending -> dispatching -> dispatched
-                      \-> failed
+                     \-> pending (retry)
+                     \-> failed (terminal 4xx/config)
+                     \-> dead_letter (retries exhausted)
 ```
 
-Retries, backoff, 4xx/5xx classification, HMAC signing and replay protection are task 4.3.
 Events are not dispatched without an `active` n8n integration.
 
 ## Concurrency
@@ -92,8 +134,7 @@ created here.
 
 ## Not implemented yet
 
-- HMAC-signed webhook delivery, replay protection and retry policy (task 4.3).
-- Lease reclaim for events stuck in `dispatching` after a crash (task 4.3).
 - n8n sandbox workflow and authenticated callbacks (tasks 4.4–4.5).
 - Execution history API/UI (task 4.6).
+- Secret rotation overlap windows for webhook signing.
 - Retention/pruning for old outbox events and audit rows.

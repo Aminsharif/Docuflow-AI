@@ -14,7 +14,8 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 
 > **Status:** Phase 0 (discovery), Phase 1 (foundation), Phase 2 (document processing) and
 > Phase 3 (validation, review and approval) are complete. Phase 4 (n8n automation) is in progress:
-> encrypted integration configuration and the durable outbox dispatcher are implemented.
+> encrypted integration configuration, durable outbox dispatch, HMAC-signed deliveries and
+> retry/dead-letter handling are implemented.
 > The API skeleton (`apps/api`) runs with health/readiness/version endpoints, PostgreSQL
 > models, Alembic migrations, cookie-session authentication with Argon2id and CSRF, and
 > organizations with server-side role-based access. The web app (`apps/web`) provides
@@ -31,8 +32,9 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 > idempotent retries. Approval decisions also write an audit entry and a pending outbox event in
 > the same transaction.
 > **Live OpenAI calls have not been made; tests use mocked providers.**
-> HMAC-signed webhook delivery, retries and customer workflows do not exist yet. Nothing has been
-> deployed. No accuracy, customer, savings or production claims are made.
+> The n8n sandbox workflow, authenticated callbacks, execution history and customer workflows do
+> not exist yet. Nothing has been deployed. No accuracy, customer, savings or production claims are
+> made.
 
 The product and architecture baseline is [`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md). Discovery
 findings and the phased build plan are in [`docs/REPOSITORY_AUDIT.md`](docs/REPOSITORY_AUDIT.md)

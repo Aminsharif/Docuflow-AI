@@ -1,28 +1,35 @@
 """Durable outbox dispatcher for approved/rejected invoice events."""
 
+import hashlib
+import hmac
+import json
 import logging
 import socket
 import uuid
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
 import httpx
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
 from app.domain.outbox import (
+    OUTBOX_DEAD_LETTER,
     OUTBOX_DISPATCHED,
     OUTBOX_DISPATCHING,
     OUTBOX_FAILED,
     OUTBOX_PENDING,
 )
 from app.integrations.crypto import IntegrationCrypto, IntegrationCryptoError
+from app.jobs.queue import compute_retry_delay
 from app.models import Integration, OutboxEvent
 from app.validation import format_decimal
 
 logger = logging.getLogger(__name__)
+
+_RETRYABLE_STATUS_CODES = frozenset({408, 425, 429})
 
 _ALLOWED_DATA = frozenset(
     {
@@ -57,11 +64,54 @@ class OutboxDispatcher:
         self._transport = transport
 
     async def run_once(self, now: datetime | None = None) -> bool:
-        event = await self._claim(now)
+        current = now or datetime.now(UTC)
+        await self.reclaim_expired(current)
+        event = await self._claim(current)
         if event is None:
             return False
-        await self._dispatch(event)
+        await self._dispatch(event, current)
         return True
+
+    async def reclaim_expired(self, now: datetime | None = None) -> int:
+        current = now or datetime.now(UTC)
+        cutoff = current - timedelta(seconds=self._settings.outbox_lease_seconds)
+        base_filter = (
+            OutboxEvent.status == OUTBOX_DISPATCHING,
+            OutboxEvent.locked_at.is_not(None),
+            OutboxEvent.locked_at < cutoff,
+        )
+        async with self._session_factory() as session:
+            exhausted = await session.execute(
+                update(OutboxEvent)
+                .where(*base_filter, OutboxEvent.attempts >= self._settings.outbox_max_attempts)
+                .values(
+                    status=OUTBOX_DEAD_LETTER,
+                    locked_at=None,
+                    locked_by=None,
+                    last_error="lease_expired",
+                )
+            )
+            recovered = await session.execute(
+                update(OutboxEvent)
+                .where(*base_filter, OutboxEvent.attempts < self._settings.outbox_max_attempts)
+                .values(
+                    status=OUTBOX_PENDING,
+                    available_at=current,
+                    locked_at=None,
+                    locked_by=None,
+                    last_error="lease_expired",
+                )
+            )
+            await session.commit()
+        reclaimed = int(getattr(exhausted, "rowcount", 0) or 0) + int(
+            getattr(recovered, "rowcount", 0) or 0
+        )
+        if reclaimed:
+            logger.warning(
+                "outbox_events_reclaimed",
+                extra={"job_count": reclaimed},
+            )
+        return reclaimed
 
     async def _claim(self, now: datetime | None = None) -> OutboxEvent | None:
         current = now or datetime.now(UTC)
@@ -87,7 +137,7 @@ class OutboxDispatcher:
             await session.refresh(event)
             return event
 
-    async def _dispatch(self, event: OutboxEvent) -> None:
+    async def _dispatch(self, event: OutboxEvent, now: datetime) -> None:
         async with self._session_factory() as session:
             stored = await session.get(OutboxEvent, event.id, with_for_update=True)
             if stored is None or stored.status != OUTBOX_DISPATCHING:
@@ -115,8 +165,11 @@ class OutboxDispatcher:
             try:
                 config = self._decrypt(integration)
                 webhook_url = str(config.get("webhook_url", ""))
+                signing_secret = config.get("signing_secret")
                 if not webhook_url.startswith(("http://", "https://")):
                     raise IntegrationCryptoError("Invalid webhook URL.")
+                if not isinstance(signing_secret, str) or not signing_secret:
+                    raise IntegrationCryptoError("Missing signing secret.")
             except IntegrationCryptoError:
                 await self._finish(
                     session,
@@ -127,6 +180,13 @@ class OutboxDispatcher:
                 return
 
             envelope = build_envelope(stored)
+            body = json.dumps(
+                envelope,
+                separators=(",", ":"),
+                ensure_ascii=False,
+            ).encode("utf-8")
+            timestamp = str(int(now.timestamp()))
+            signature = _sign(signing_secret, timestamp, body)
             try:
                 async with httpx.AsyncClient(
                     timeout=self._settings.outbox_dispatch_timeout_seconds,
@@ -135,24 +195,35 @@ class OutboxDispatcher:
                 ) as client:
                     response = await client.post(
                         webhook_url,
-                        json=envelope,
+                        content=body,
                         headers={
+                            "Content-Type": "application/json",
                             "X-DocuFlow-Event-Id": str(stored.id),
                             "X-DocuFlow-Event-Type": stored.event_type,
+                            "X-DocuFlow-Timestamp": timestamp,
+                            "X-DocuFlow-Signature": f"v1={signature}",
+                            "X-DocuFlow-Trace-Id": envelope["trace_id"],
                             "User-Agent": "DocuFlow-Outbox/1.0",
                         },
                     )
             except httpx.HTTPError:
-                await self._finish(
+                await self._retry_or_dead_letter(
                     session,
                     stored,
-                    status=OUTBOX_FAILED,
+                    now=now,
                     error="The integration endpoint could not be reached.",
                 )
                 return
 
             if 200 <= response.status_code < 300:
                 await self._finish(session, stored, status=OUTBOX_DISPATCHED, error=None)
+            elif _is_retryable(response.status_code):
+                await self._retry_or_dead_letter(
+                    session,
+                    stored,
+                    now=now,
+                    error=f"Endpoint returned HTTP {response.status_code}.",
+                )
             else:
                 await self._finish(
                     session,
@@ -160,6 +231,35 @@ class OutboxDispatcher:
                     status=OUTBOX_FAILED,
                     error=f"Endpoint returned HTTP {response.status_code}.",
                 )
+
+    async def _retry_or_dead_letter(
+        self,
+        session: AsyncSession,
+        event: OutboxEvent,
+        *,
+        now: datetime,
+        error: str,
+    ) -> None:
+        if event.attempts >= self._settings.outbox_max_attempts:
+            await self._finish(
+                session,
+                event,
+                status=OUTBOX_DEAD_LETTER,
+                error=f"Retries exhausted: {error}",
+            )
+            return
+        delay = compute_retry_delay(
+            event.attempts,
+            base_seconds=self._settings.outbox_retry_base_seconds,
+            max_seconds=self._settings.outbox_retry_max_seconds,
+        )
+        event.available_at = now + timedelta(seconds=delay)
+        await self._finish(
+            session,
+            event,
+            status=OUTBOX_PENDING,
+            error=error,
+        )
 
     async def _finish(
         self,
@@ -187,6 +287,15 @@ class OutboxDispatcher:
         except IntegrationCryptoError as exc:
             raise IntegrationCryptoError("Integration encryption is invalid.") from exc
         return crypto.decrypt(integration.encrypted_config_reference)
+
+
+def _is_retryable(status_code: int) -> bool:
+    return status_code >= 500 or status_code in _RETRYABLE_STATUS_CODES
+
+
+def _sign(secret: str, timestamp: str, body: bytes) -> str:
+    signing_input = b"v1." + timestamp.encode("ascii") + b"." + body
+    return hmac.new(secret.encode("utf-8"), signing_input, hashlib.sha256).hexdigest()
 
 
 def build_envelope(event: OutboxEvent) -> dict[str, Any]:

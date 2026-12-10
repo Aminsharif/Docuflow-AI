@@ -73,6 +73,10 @@ class Settings(BaseSettings):
     integration_encryption_key: str | None = None
     integration_test_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
     outbox_dispatch_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
+    outbox_max_attempts: int = Field(default=5, gt=0, le=20)
+    outbox_retry_base_seconds: int = Field(default=5, gt=0)
+    outbox_retry_max_seconds: int = Field(default=300, gt=0)
+    outbox_lease_seconds: int = Field(default=300, gt=0)
 
     max_upload_mb: int = Field(default=10, gt=0, le=50)
     max_pages: int = Field(default=25, gt=0, le=100)

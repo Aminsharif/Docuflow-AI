@@ -1,6 +1,8 @@
 """Outbox dispatcher tests."""
 
 import base64
+import hashlib
+import hmac
 import json
 import uuid
 from datetime import UTC, date, datetime, timedelta
@@ -50,12 +52,17 @@ async def session_factory(
         await engine.dispose()
 
 
-def _settings() -> Settings:
-    return Settings(
-        app_env="test",
-        integration_encryption_key=KEY,
-        outbox_dispatch_timeout_seconds=5,
-    )
+def _settings(**overrides: object) -> Settings:
+    values: dict[str, object] = {
+        "app_env": "test",
+        "integration_encryption_key": KEY,
+        "outbox_dispatch_timeout_seconds": 5,
+        "outbox_max_attempts": 5,
+        "outbox_retry_base_seconds": 1,
+        "outbox_retry_max_seconds": 1,
+        "outbox_lease_seconds": 60,
+    }
+    return Settings(**{**values, **overrides})  # type: ignore[arg-type]
 
 
 async def _seed(
@@ -120,7 +127,7 @@ async def test_dispatches_allowlisted_envelope(
     def handler(request: httpx.Request) -> httpx.Response:
         seen["url"] = str(request.url)
         seen["body"] = request.read().decode("utf-8")
-        seen["event_id"] = request.headers.get("X-DocuFlow-Event-Id")
+        seen["headers"] = dict(request.headers)
         return httpx.Response(200, json={"ok": True})
 
     dispatcher = OutboxDispatcher(
@@ -133,7 +140,15 @@ async def test_dispatches_allowlisted_envelope(
     assert await dispatcher.run_once() is True
 
     assert seen["url"] == WEBHOOK
-    assert seen["event_id"] == str(event_id)
+    assert seen["headers"]["x-docuflow-event-id"] == str(event_id)
+    timestamp = seen["headers"]["x-docuflow-timestamp"]
+    expected_signature = hmac.new(
+        SECRET.encode("utf-8"),
+        b"v1." + timestamp.encode("ascii") + b"." + seen["body"].encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+    assert seen["headers"]["x-docuflow-signature"] == f"v1={expected_signature}"
+    assert seen["headers"]["x-docuflow-trace-id"] == str(event_id)
     body = json.loads(seen["body"])
     assert set(body) == {
         "event_id",
@@ -188,7 +203,7 @@ async def test_no_active_integration_marks_failed(
         assert stored.last_error == "No active n8n integration is configured."
 
 
-async def test_http_failure_marks_failed_without_secret(
+async def test_http_5xx_schedules_retry_without_secret(
     session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     _, event_id = await _seed(session_factory)
@@ -198,19 +213,23 @@ async def test_http_failure_marks_failed_without_secret(
         worker_id="dispatch-test",
         transport=httpx.MockTransport(lambda request: httpx.Response(503, json={"error": "down"})),
     )
+    before = datetime.now(UTC)
 
     await dispatcher.run_once()
 
     async with session_factory() as session:
         stored = await session.get(OutboxEvent, event_id)
         assert stored is not None
-        assert stored.status == "failed"
+        assert stored.status == "pending"
+        assert stored.attempts == 1
         assert stored.last_error == "Endpoint returned HTTP 503."
+        assert stored.available_at > before
+        assert stored.locked_at is None
         assert SECRET not in (stored.last_error or "")
         assert "dispatch-token" not in (stored.last_error or "")
 
 
-async def test_network_failure_marks_failed(
+async def test_network_failure_schedules_retry(
     session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     _, event_id = await _seed(session_factory)
@@ -230,8 +249,152 @@ async def test_network_failure_marks_failed(
     async with session_factory() as session:
         stored = await session.get(OutboxEvent, event_id)
         assert stored is not None
-        assert stored.status == "failed"
+        assert stored.status == "pending"
+        assert stored.attempts == 1
         assert stored.last_error == "The integration endpoint could not be reached."
+
+
+async def test_retry_then_success(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    _, event_id = await _seed(session_factory)
+    responses = [503, 200]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(responses.pop(0), json={})
+
+    dispatcher = OutboxDispatcher(
+        session_factory,
+        _settings(),
+        worker_id="dispatch-test",
+        transport=httpx.MockTransport(handler),
+    )
+
+    await dispatcher.run_once()
+    async with session_factory() as session:
+        stored = await session.get(OutboxEvent, event_id)
+        assert stored is not None
+        assert stored.status == "pending"
+
+    await dispatcher.run_once(datetime.now(UTC) + timedelta(seconds=2))
+    async with session_factory() as session:
+        stored = await session.get(OutboxEvent, event_id)
+        assert stored is not None
+        assert stored.status == "dispatched"
+        assert stored.attempts == 2
+        assert stored.last_error is None
+
+
+async def test_4xx_is_terminal(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    _, event_id = await _seed(session_factory)
+    dispatcher = OutboxDispatcher(
+        session_factory,
+        _settings(),
+        worker_id="dispatch-test",
+        transport=httpx.MockTransport(lambda request: httpx.Response(400, json={})),
+    )
+
+    await dispatcher.run_once()
+
+    async with session_factory() as session:
+        stored = await session.get(OutboxEvent, event_id)
+        assert stored is not None
+        assert stored.status == "failed"
+        assert stored.attempts == 1
+        assert stored.last_error == "Endpoint returned HTTP 400."
+
+
+async def test_429_is_retried(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    _, event_id = await _seed(session_factory)
+    dispatcher = OutboxDispatcher(
+        session_factory,
+        _settings(),
+        worker_id="dispatch-test",
+        transport=httpx.MockTransport(lambda request: httpx.Response(429, json={})),
+    )
+
+    await dispatcher.run_once()
+
+    async with session_factory() as session:
+        stored = await session.get(OutboxEvent, event_id)
+        assert stored is not None
+        assert stored.status == "pending"
+        assert stored.attempts == 1
+
+
+async def test_exhausted_retries_dead_letter(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    _, event_id = await _seed(session_factory)
+    dispatcher = OutboxDispatcher(
+        session_factory,
+        _settings(outbox_max_attempts=1),
+        worker_id="dispatch-test",
+        transport=httpx.MockTransport(lambda request: httpx.Response(500, json={})),
+    )
+
+    await dispatcher.run_once()
+
+    async with session_factory() as session:
+        stored = await session.get(OutboxEvent, event_id)
+        assert stored is not None
+        assert stored.status == "dead_letter"
+        assert stored.attempts == 1
+        assert (stored.last_error or "").startswith("Retries exhausted:")
+
+
+async def test_expired_claim_is_reclaimed(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    _, event_id = await _seed(session_factory)
+    async with session_factory() as session:
+        stored = await session.get(OutboxEvent, event_id)
+        assert stored is not None
+        stored.status = "dispatching"
+        stored.attempts = 1
+        stored.locked_at = datetime.now(UTC) - timedelta(minutes=5)
+        stored.locked_by = "dead-worker"
+        await session.commit()
+
+    dispatcher = OutboxDispatcher(session_factory, _settings(), worker_id="dispatch-test")
+
+    assert await dispatcher.reclaim_expired(datetime.now(UTC)) == 1
+
+    async with session_factory() as session:
+        stored = await session.get(OutboxEvent, event_id)
+        assert stored is not None
+        assert stored.status == "pending"
+        assert stored.locked_at is None
+        assert stored.locked_by is None
+        assert stored.last_error == "lease_expired"
+
+
+async def test_expired_exhausted_claim_goes_dead_letter(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    _, event_id = await _seed(session_factory)
+    async with session_factory() as session:
+        stored = await session.get(OutboxEvent, event_id)
+        assert stored is not None
+        stored.status = "dispatching"
+        stored.attempts = 5
+        stored.locked_at = datetime.now(UTC) - timedelta(minutes=10)
+        stored.locked_by = "dead-worker"
+        await session.commit()
+
+    dispatcher = OutboxDispatcher(session_factory, _settings(), worker_id="dispatch-test")
+
+    assert await dispatcher.reclaim_expired(datetime.now(UTC)) == 1
+
+    async with session_factory() as session:
+        stored = await session.get(OutboxEvent, event_id)
+        assert stored is not None
+        assert stored.status == "dead_letter"
+        assert stored.last_error == "lease_expired"
 
 
 async def test_run_once_returns_false_without_events(

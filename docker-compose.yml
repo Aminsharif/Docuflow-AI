@@ -37,6 +37,10 @@ services:
       INTEGRATION_ENCRYPTION_KEY: ${INTEGRATION_ENCRYPTION_KEY:-}
       INTEGRATION_TEST_TIMEOUT_SECONDS: "10"
       OUTBOX_DISPATCH_TIMEOUT_SECONDS: "10"
+      OUTBOX_MAX_ATTEMPTS: "5"
+      OUTBOX_RETRY_BASE_SECONDS: "5"
+      OUTBOX_RETRY_MAX_SECONDS: "300"
+      OUTBOX_LEASE_SECONDS: "300"
     command: >
       sh -c "alembic upgrade head &&
              uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --no-access-log"
@@ -78,6 +82,10 @@ services:
       INTEGRATION_ENCRYPTION_KEY: ${INTEGRATION_ENCRYPTION_KEY:-}
       INTEGRATION_TEST_TIMEOUT_SECONDS: "10"
       OUTBOX_DISPATCH_TIMEOUT_SECONDS: "10"
+      OUTBOX_MAX_ATTEMPTS: "5"
+      OUTBOX_RETRY_BASE_SECONDS: "5"
+      OUTBOX_RETRY_MAX_SECONDS: "300"
+      OUTBOX_LEASE_SECONDS: "300"
     command: ["python", "-m", "app.workers.runner"]
     volumes:
       - ./apps/api/app:/app/app
