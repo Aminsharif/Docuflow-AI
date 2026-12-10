@@ -14,14 +14,15 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 
 > **Status:** Phase 0 (discovery) and Phase 1 (foundation) are complete. Phase 2 (document
 > processing) is in progress: private storage, secure invoice upload, document list/detail,
-> lifecycle transitions and authorization-gated downloads are implemented.
+> lifecycle transitions, authorization-gated downloads, a durable job queue and PDF text
+> extraction are implemented.
 > The API skeleton (`apps/api`) runs with health/readiness/version endpoints, PostgreSQL
 > models, Alembic migrations, cookie-session authentication with Argon2id and CSRF, and
 > organizations with server-side role-based access. The web scaffold (`apps/web`) provides
 > login/registration, an organization switcher and a dashboard, using the generated
 > `packages/api-client`. A Docker Compose local stack runs PostgreSQL, API, worker and web.
 > A GitHub Actions CI baseline covers backend, frontend and API-contract drift.
-> **AI extraction, validation, review and automation do not exist yet**; the worker polls a
+> **OCR, AI extraction, validation, review and automation do not exist yet**; the worker polls a
 > durable PostgreSQL job queue but no production handlers are registered yet, and nothing has
 > been deployed. No accuracy, customer, savings or production claims are made.
 
@@ -196,6 +197,7 @@ not installed.
 | [`docs/architecture/STORAGE.md`](docs/architecture/STORAGE.md) | Object storage adapters, keys and configuration |
 | [`docs/architecture/STATE_MACHINES.md`](docs/architecture/STATE_MACHINES.md) | Document and workflow lifecycle rules |
 | [`docs/architecture/JOBS.md`](docs/architecture/JOBS.md) | Durable queue, claiming, leases and retries |
+| [`docs/architecture/EXTRACTION.md`](docs/architecture/EXTRACTION.md) | PDF text extraction, limits and scanned detection |
 | [`docs/deployment/LOCAL_DEVELOPMENT.md`](docs/deployment/LOCAL_DEVELOPMENT.md) | Compose and native local workflows |
 | [`docs/testing/CI.md`](docs/testing/CI.md) | GitHub Actions jobs, contract drift and gaps |
 

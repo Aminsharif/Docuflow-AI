@@ -71,6 +71,8 @@ class Settings(BaseSettings):
 
     max_upload_mb: int = Field(default=10, gt=0, le=50)
     max_pages: int = Field(default=25, gt=0, le=100)
+    max_extracted_text_chars: int = Field(default=200_000, gt=0, le=2_000_000)
+    pdf_min_text_chars: int = Field(default=20, ge=0, le=10_000)
 
     @property
     def is_production(self) -> bool:
