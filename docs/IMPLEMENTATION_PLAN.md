@@ -368,5 +368,6 @@ task 1.3 needs a PostgreSQL role able to create `docuflow_dev` and `docuflow_tes
 | 2026-12-09 | 1.6 Frontend scaffold | Complete | Next.js 16 + Tailwind 4 + shadcn-style UI, auth pages, app shell, org switcher, session/org providers, typed API client, 8 Vitest/RTL tests, lint/typecheck/build clean |
 | 2026-12-09 | 1.7 Local developer workflow | Complete | Docker Compose (Postgres 18, API, worker, web) with healthchecks, auto-migrations, test DB init, volumes, generated local env file; verified stack and proxied auth flow; Makefile targets documented; 51 backend + 8 frontend tests |
 | 2026-12-09 | 1.8 Typed API client | Complete | OpenAPI export script, committed schema snapshot, `openapi-typescript` generated types, curated `@docuflow/api-client` (CSRF/errors), web migrated to the package, 6 client tests + 8 web tests |
-| — | 1.9 CI baseline | Next | GitHub Actions: locked installs, lint, typecheck, backend tests with PostgreSQL, frontend tests/build, generated-client drift check |
+| 2026-12-10 | 1.9 CI baseline | Complete | GitHub Actions: backend (Postgres 18 service, Ruff, mypy, Pytest, Alembic check), frontend (lint, typecheck, tests, build), OpenAPI/client drift check; workflow validated locally but not yet run on GitHub |
+| — | Phase 1 exit gate | **Awaiting approval** | Foundation complete; next is Phase 2 task 2.1 (storage adapter) after human review |
 

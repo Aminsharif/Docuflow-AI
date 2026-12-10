@@ -1,0 +1,77 @@
+# Continuous Integration
+
+`.github/workflows/ci.yml` runs on pushes to `main`, pull requests and manual dispatch.
+
+## Jobs
+
+| Job | What it verifies |
+|---|---|
+| `Backend` | Locked uv install, Ruff format/lint, mypy, Pytest against a PostgreSQL 18 service, and `alembic check` (models match migrations) |
+| `Frontend` | Locked npm install, ESLint, TypeScript, Vitest (web + API client), and the Next.js production build |
+| `API contract` | Re-exports the FastAPI schema, regenerates the typed client, and fails if committed files differ |
+
+Jobs run in parallel. The workflow uses read-only repository permissions and cancels superseded
+runs on the same ref.
+
+## Backend database
+
+The `Backend` job starts a `postgres:18-alpine` service:
+
+| Variable | CI value |
+|---|---|
+| `POSTGRES_USER` | `docuflow_app` |
+| `POSTGRES_DB` | `docuflow_test` |
+| `POSTGRES_PASSWORD` | Ephemeral CI-only value (not a deployable secret) |
+| `TEST_DATABASE_URL` | `postgresql+asyncpg://docuflow_app:…@127.0.0.1:5432/docuflow_test` |
+
+Tests apply Alembic migrations to the test database; no developer database is used. `alembic
+check` runs afterwards against the same database to detect model/migration drift.
+
+## Contract check
+
+The API client is generated from OpenAPI. CI re-runs:
+
+```bash
+cd apps/api && uv run python -m scripts.export_openapi
+npm run generate:api
+git diff --exit-code -- packages/api-client/openapi.json \
+  packages/api-client/src/generated/schema.d.ts
+```
+
+If either committed artifact changes, the job fails. Run `make openapi` locally and commit the
+result after changing API schemas.
+
+## Local equivalents
+
+```bash
+# backend
+cd apps/api
+uv sync --frozen
+uv run ruff format --check .
+uv run ruff check .
+uv run mypy app
+uv run pytest
+DATABASE_URL="$TEST_DATABASE_URL" uv run alembic check
+
+# frontend + client
+npm ci
+npm run lint
+npm run typecheck
+npm run test
+npm run build --workspace @docuflow/web
+
+# contract
+cd apps/api && uv run python -m scripts.export_openapi && cd ../..
+npm run generate:api
+git diff --exit-code -- packages/api-client/openapi.json \
+  packages/api-client/src/generated/schema.d.ts
+```
+
+## Known gaps
+
+- No Playwright/E2E job yet (Phase 5).
+- No dependency vulnerability scanning or secret scanning in CI yet (Phase 5).
+- No Docker image build or Compose smoke test in CI.
+- No deployment job; staging remains a manual, approved step (Phase 6).
+- The workflow has not yet run on GitHub from this local session; it was validated structurally
+  and all referenced commands were run locally.

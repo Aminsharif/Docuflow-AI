@@ -16,6 +16,7 @@ def main() -> None:
     OUTPUT_PATH.write_text(
         json.dumps(schema, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
+        newline="\n",
     )
     sys.stdout.write(f"Wrote {OUTPUT_PATH.relative_to(REPO_ROOT)}\n")
 

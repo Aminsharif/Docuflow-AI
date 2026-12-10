@@ -1,5 +1,7 @@
 # DocuFlow AI
 
+[![CI](https://github.com/Aminsharif/Docuflow-AI/actions/workflows/ci.yml/badge.svg)](https://github.com/Aminsharif/Docuflow-AI/actions/workflows/ci.yml)
+
 Intelligent document processing and business automation platform.
 
 DocuFlow AI turns supplier invoices into structured, validated data and routes approved
@@ -10,13 +12,14 @@ upload -> AI extraction -> deterministic validation -> human review/edit
        -> human approval/rejection -> signed n8n automation -> execution history + audit trail
 ```
 
-> **Status:** Phase 0 (discovery) is complete. Phase 1 (foundation) is in progress.
+> **Status:** Phase 0 (discovery) and Phase 1 (foundation) are complete; the Phase 1 exit gate
+> is awaiting human review.
 > The API skeleton (`apps/api`) runs with health/readiness/version endpoints, PostgreSQL
 > models, an initial Alembic migration, cookie-session authentication with Argon2id and CSRF,
 > and organizations with server-side role-based access. The web scaffold (`apps/web`) provides
 > login/registration, an organization switcher and a dashboard, using the generated
 > `packages/api-client`. A Docker Compose local stack runs PostgreSQL, API, worker and web.
-> All are covered by tests.
+> A GitHub Actions CI baseline covers backend, frontend and API-contract drift.
 > **There is no invoice-processing functionality yet**, the worker is a placeholder, and nothing
 > has been deployed. No accuracy, customer, savings or production claims are made.
 
@@ -187,6 +190,7 @@ not installed.
 | [`docs/api/CLIENT.md`](docs/api/CLIENT.md) | Generated typed client, CSRF and regeneration |
 | [`docs/architecture/FRONTEND.md`](docs/architecture/FRONTEND.md) | Next.js structure, auth flow and testing |
 | [`docs/deployment/LOCAL_DEVELOPMENT.md`](docs/deployment/LOCAL_DEVELOPMENT.md) | Compose and native local workflows |
+| [`docs/testing/CI.md`](docs/testing/CI.md) | GitHub Actions jobs, contract drift and gaps |
 
 ## Security
 
