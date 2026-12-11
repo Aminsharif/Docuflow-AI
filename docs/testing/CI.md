@@ -7,7 +7,8 @@
 | Job | What it verifies |
 |---|---|
 | `Backend` | Locked uv install, Ruff format/lint, mypy (app + evaluation), Pytest against a PostgreSQL 18 service, mock evaluation harness, and `alembic check` (models match migrations) |
-| `Frontend` | Locked npm install, ESLint, TypeScript, Vitest (web + API client), and the Next.js production build |
+| `Frontend` | Locked npm install, ESLint, TypeScript (web + API client + E2E), Vitest (web + API client), and the Next.js production build |
+| `E2E` | PostgreSQL 18, locked npm/uv dependencies, Chromium, and the Playwright suite against the real API, worker and web build |
 | `API contract` | Re-exports the FastAPI schema, regenerates the typed client, and fails if committed files differ |
 
 Jobs run in parallel. The workflow uses read-only repository permissions and cancels superseded
@@ -61,6 +62,10 @@ npm run typecheck
 npm run test
 npm run build --workspace @docuflow/web
 
+# e2e (requires Chromium)
+npx playwright install chromium
+npx playwright test
+
 # contract
 cd apps/api && uv run python -m scripts.export_openapi && cd ../..
 npm run generate:api
@@ -70,7 +75,6 @@ git diff --exit-code -- packages/api-client/openapi.json \
 
 ## Known gaps
 
-- No Playwright/E2E job yet (Phase 5).
 - Live AI/OCR evaluation is manual and not run in CI; CI uses the deterministic mock provider.
 - No dependency vulnerability scanning or secret scanning in CI yet (Phase 5).
 - No Docker image build or Compose smoke test in CI.

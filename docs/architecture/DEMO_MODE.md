@@ -13,7 +13,7 @@ requests.
 
 Each `POST /api/v1/demo/sessions` call creates:
 
-- a unique demo user (`demo+<random>@demo.invalid`);
+- a unique demo user (`demo+<random>@demo.example.com`);
 - a unique organization with `settings_json.demo = true`;
 - an owner membership for the demo user;
 - a normal opaque browser session;

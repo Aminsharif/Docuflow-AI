@@ -95,6 +95,7 @@ async def test_demo_session_creates_isolated_fixtures(
             organization_id = started["organization_id"]
             assert started["sandbox_notice"]
 
+            me = await client.get(f"{BASE}/users/me")
             session = await client.get(f"{BASE}/demo/session")
             organizations = await client.get(f"{BASE}/organizations")
             documents = await _documents(client, organization_id)
@@ -113,6 +114,8 @@ async def test_demo_session_creates_isolated_fixtures(
         assert session.status_code == 200
         assert session.json()["organization_id"] == organization_id
         assert session.json()["quotas"]["limits"]["upload"] == 0
+        assert me.status_code == 200
+        assert me.json()["email"].endswith("@demo.example.com")
         assert organizations.status_code == 200
         assert organizations.json()["total"] == 1
         assert organizations.json()["items"][0]["is_demo"] is True

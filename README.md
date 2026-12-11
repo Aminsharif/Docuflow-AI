@@ -15,8 +15,9 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 > **Status:** Phase 0 (discovery), Phase 1 (foundation), Phase 2 (document processing) and
 > Phase 3 (validation, review and approval) are complete. Phase 4 (n8n automation) is complete.
 > Phase 5 (security, demo and QA) is in progress: the threat model, route authorization review,
-> shared PostgreSQL rate limiting, the cross-tenant/IDOR matrix, public demo mode and the mock AI
-> evaluation harness are implemented; dependency scanning, retention and E2E work remain.
+> shared PostgreSQL rate limiting, the cross-tenant/IDOR matrix, public demo mode, the mock AI
+> evaluation harness and the Playwright E2E suite are implemented; dependency scanning and retention
+> work remain.
 > The API skeleton (`apps/api`) runs with health/readiness/version endpoints, PostgreSQL
 > models, Alembic migrations, cookie-session authentication with Argon2id and CSRF, and
 > organizations with server-side role-based access. The web app (`apps/web`) provides
@@ -185,6 +186,8 @@ uv run python -m app.workers.runner
 | `make openapi` | Export the API schema and regenerate the typed client |
 | `make eval` | Run the deterministic mock extraction evaluation |
 | `make test` | Backend and frontend tests |
+| `npm run test:e2e` | Run the Playwright E2E suite |
+| `make e2e` / `make e2e-install` | Run E2E / install Chromium |
 | `make lint` | Ruff + ESLint |
 | `make format` | Ruff format + Prettier |
 | `make typecheck` | mypy + TypeScript |
@@ -230,6 +233,7 @@ not installed.
 | [`docs/testing/FAILURE_SCENARIOS.md`](docs/testing/FAILURE_SCENARIOS.md) | Duplicate, replay, retry and dead-letter scenario coverage |
 | [`docs/testing/TENANT_ISOLATION.md`](docs/testing/TENANT_ISOLATION.md) | Cross-tenant and object-level authorization matrix |
 | [`docs/testing/AI_EVALUATION.md`](docs/testing/AI_EVALUATION.md) | Extraction fixture set, metrics, mock/live runs and cost caveats |
+| [`docs/testing/E2E.md`](docs/testing/E2E.md) | Playwright setup, covered flows, CI job and limitations |
 | [`docs/security/SECURITY.md`](docs/security/SECURITY.md) | Threat model, controls and route authorization checklist |
 | [`docs/deployment/LOCAL_DEVELOPMENT.md`](docs/deployment/LOCAL_DEVELOPMENT.md) | Compose and native local workflows |
 | [`docs/testing/CI.md`](docs/testing/CI.md) | GitHub Actions jobs, contract drift and gaps |

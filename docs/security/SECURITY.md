@@ -223,6 +223,7 @@ Security-relevant automated coverage:
 | Webhook failures/replay/approval immutability | `test_outbox_dispatcher.py`, `test_workflow_callbacks.py`, `test_failure_scenarios.py` |
 | AI extraction evaluation harness | `test_evaluation.py`; `evaluation/` fixtures and mock run |
 | n8n signature/dedup logic | `n8n/tests/wf-01-verification.test.mjs` |
+| Browser end-to-end flows | `e2e/*.spec.ts`, `playwright.config.ts` |
 
 Run:
 
@@ -252,6 +253,7 @@ cd ../.. && npm test && npm run test:n8n
 | Cross-tenant test evidence review | Implementation agent | 2026-12-10 | Complete: 41-case matrix across all current routes |
 | Demo isolation and cleanup review | Implementation agent | 2026-12-11 | Complete: isolated sessions, quotas, blocked actions, simulated automation and cleanup tests |
 | AI evaluation harness review | Implementation agent | 2026-12-11 | Complete: 60 synthetic fixtures, mock CI run and versioned results; no live accuracy claim |
+| Browser E2E review | Implementation agent | 2026-12-11 | Complete: 7 Playwright flows including cross-tenant denial and demo expiry |
 | Product-owner security acceptance | Pending | — | Required before any public deployment |
 
 This sign-off covers engineering review of the current code only. It does not replace a penetration

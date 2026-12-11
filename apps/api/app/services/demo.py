@@ -37,7 +37,7 @@ from app.storage.keys import build_object_key
 
 logger = logging.getLogger(__name__)
 
-DEMO_EMAIL_DOMAIN = "demo.invalid"
+DEMO_EMAIL_DOMAIN = "demo.example.com"
 DEMO_ORG_FLAG = "demo"
 DEMO_ACTION_UPLOAD = "upload"
 DEMO_ACTION_REVALIDATE = "revalidate"

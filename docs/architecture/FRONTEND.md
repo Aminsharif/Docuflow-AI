@@ -162,8 +162,8 @@ Next reads `.env*` from `apps/web`, not the repository root.
 ## Known limitations
 
 - No server-side session guard or server-rendered data fetching; pages hydrate client-side.
-- No Playwright E2E suite yet (planned for Phase 5).
-- Automation navigation remains a disabled placeholder until Phase 4.
+- Playwright E2E coverage exists, but it uses API setup for screens that do not exist yet.
+- Automation navigation remains a disabled placeholder; execution history has no UI yet.
 - There is no upload UI yet; documents are uploaded through the API.
 - Document pages do not poll; users refresh manually after queued processing.
 - Activity covers review actions only, not field edits.

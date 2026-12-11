@@ -13,10 +13,16 @@
     "dev:web": "npm run dev --workspace @docuflow/web",
     "build:web": "npm run build --workspace @docuflow/web",
     "test": "npm run test --workspaces --if-present",
+    "test:e2e": "playwright test",
+    "test:e2e:install": "playwright install chromium",
     "lint": "npm run lint --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present && npm run typecheck:e2e",
+    "typecheck:e2e": "tsc --noEmit -p tsconfig.e2e.json",
     "format": "npm run format --workspaces --if-present",
     "generate:api": "npm run generate --workspace @docuflow/api-client",
     "test:n8n": "node --test n8n/tests/wf-01-verification.test.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0"
   }
 }

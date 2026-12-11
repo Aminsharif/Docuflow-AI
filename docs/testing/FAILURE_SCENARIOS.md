@@ -46,4 +46,6 @@ npm run test:n8n
 - Live n8n execution (workflow is importable but not activated here).
 - Distributed n8n-side dedup (workflow static data is per instance).
 - Callback timeout reaper for executions that never report.
-- Browser/Playwright end-to-end automation.
+
+Browser E2E coverage is documented in [`../testing/E2E.md`](../testing/E2E.md); upload,
+automation and execution-history setup still uses the API because those screens do not exist yet.
