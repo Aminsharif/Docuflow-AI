@@ -101,6 +101,10 @@ class Settings(BaseSettings):
     demo_session_rate_limit_window_seconds: int = Field(default=3600, gt=0)
     demo_cleanup_interval_seconds: int = Field(default=300, gt=0)
 
+    document_retention_days: int = Field(default=0, ge=0, le=3650)
+    retention_cleanup_interval_seconds: int = Field(default=3600, gt=0)
+    retention_batch_size: int = Field(default=100, gt=0, le=1000)
+
     max_upload_mb: int = Field(default=10, gt=0, le=50)
     max_pages: int = Field(default=25, gt=0, le=100)
     max_extracted_text_chars: int = Field(default=200_000, gt=0, le=2_000_000)

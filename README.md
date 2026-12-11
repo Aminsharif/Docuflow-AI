@@ -14,10 +14,9 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 
 > **Status:** Phase 0 (discovery), Phase 1 (foundation), Phase 2 (document processing) and
 > Phase 3 (validation, review and approval) are complete. Phase 4 (n8n automation) is complete.
-> Phase 5 (security, demo and QA) is in progress: the threat model, route authorization review,
-> shared PostgreSQL rate limiting, the cross-tenant/IDOR matrix, public demo mode, the mock AI
-> evaluation harness, the Playwright E2E suite and dependency/secret scanning are implemented;
-> retention and privacy work remain.
+> Phase 5 planned security, demo and QA tasks are complete. Phase 6 (staging/operations) has not
+> started and requires explicit approval for host, DNS, TLS and credentials. Settings and
+> automation/execution UI remain unplanned gaps.
 > The API skeleton (`apps/api`) runs with health/readiness/version endpoints, PostgreSQL
 > models, Alembic migrations, cookie-session authentication with Argon2id and CSRF, and
 > organizations with server-side role-based access. The web app (`apps/web`) provides
@@ -237,6 +236,8 @@ not installed.
 | [`docs/testing/E2E.md`](docs/testing/E2E.md) | Playwright setup, covered flows, CI job and limitations |
 | [`docs/security/SECURITY.md`](docs/security/SECURITY.md) | Threat model, controls and route authorization checklist |
 | [`docs/security/DEPENDENCY_SECURITY.md`](docs/security/DEPENDENCY_SECURITY.md) | Dependency audit and secret-scan results, triage and limitations |
+| [`docs/security/RETENTION.md`](docs/security/RETENTION.md) | Retention by data type and deletion behaviour |
+| [`docs/security/PRIVACY_NOTICE.md`](docs/security/PRIVACY_NOTICE.md) | Data categories, processors, retention and contact placeholders |
 | [`docs/deployment/LOCAL_DEVELOPMENT.md`](docs/deployment/LOCAL_DEVELOPMENT.md) | Compose and native local workflows |
 | [`docs/testing/CI.md`](docs/testing/CI.md) | GitHub Actions jobs, contract drift and gaps |
 

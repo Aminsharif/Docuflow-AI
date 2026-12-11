@@ -172,6 +172,11 @@ async def test_demo_blocks_uploads_org_creation_processing_and_integrations(
             )
             process = await post(client, f"{BASE}/documents/{missing_id}/process")
             retry = await post(client, f"{BASE}/documents/{missing_id}/retry")
+            delete = await request_with_csrf(
+                client,
+                "DELETE",
+                f"{BASE}/documents/{missing_id}",
+            )
 
         assert upload.status_code == 403
         assert upload.json()["error"]["code"] == "demo_upload_disabled"
@@ -183,6 +188,8 @@ async def test_demo_blocks_uploads_org_creation_processing_and_integrations(
         assert process.json()["error"]["code"] == "demo_processing_disabled"
         assert retry.status_code == 403
         assert retry.json()["error"]["code"] == "demo_processing_disabled"
+        assert delete.status_code == 403
+        assert delete.json()["error"]["code"] == "demo_action_disabled"
     finally:
         engine = getattr(app.state, "engine", None)
         if engine is not None:

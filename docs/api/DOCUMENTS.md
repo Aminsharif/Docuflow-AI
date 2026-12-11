@@ -88,6 +88,20 @@ Items are ordered newest first. Response:
 `GET /documents/{id}` returns the same fields as the upload response. Cross-organization access is
 hidden with `404`.
 
+## Deletion
+
+| Method | Path | Permission |
+|---|---|---|
+| DELETE | `/api/v1/documents/{document_id}` | `documents.delete` |
+
+Only Owner and Admin roles hold `documents.delete`. The request requires CSRF. It deletes the stored
+object, document jobs, outbox/workflow rows, idempotency keys and the document row (cascading
+invoices, validation, approvals and field changes), then writes a `document.deleted` audit entry.
+
+Returns `204`. If object storage fails, returns `503` and leaves the database record intact.
+Cross-tenant and non-member callers receive `404`; Reviewers, Approvers and Viewers receive `403`.
+See [`../security/RETENTION.md`](../security/RETENTION.md).
+
 ## Processing endpoints
 
 Task 2.8 wires extraction into the durable job queue. Uploads enqueue automatically; these

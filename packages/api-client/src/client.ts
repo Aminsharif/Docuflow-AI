@@ -155,6 +155,7 @@ export interface ApiClient {
       query?: DocumentListQuery,
     ) => Promise<DocumentList>;
     get: (documentId: string) => Promise<Document>;
+    delete: (documentId: string) => Promise<void>;
     process: (documentId: string) => Promise<Document>;
     retry: (documentId: string) => Promise<Document>;
     downloadUrl: (documentId: string) => Promise<DownloadUrl>;
@@ -373,6 +374,10 @@ export function createApiClient(config: ApiClientConfig = {}): ApiClient {
         ),
       get: (documentId) =>
         request<Document>(`/documents/${encodeURIComponent(documentId)}`),
+      delete: (documentId) =>
+        request<void>(`/documents/${encodeURIComponent(documentId)}`, {
+          method: "DELETE",
+        }),
       process: (documentId) =>
         request<Document>(
           `/documents/${encodeURIComponent(documentId)}/process`,

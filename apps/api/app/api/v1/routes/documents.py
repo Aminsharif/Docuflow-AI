@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFi
 from app.api.deps import (
     CurrentAuth,
     DbSession,
+    DocumentDelete,
     DocumentProcess,
     DocumentRead,
     OrgDocumentsRead,
@@ -18,6 +19,7 @@ from app.api.deps import (
     pagination_params,
 )
 from app.core.config import Settings
+from app.core.context import get_request_id
 from app.core.errors import AppError
 from app.domain.documents import (
     DocumentStatus,
@@ -32,9 +34,10 @@ from app.schemas.documents import (
     DocumentResponse,
     DownloadUrlResponse,
 )
-from app.services.demo import DemoService
+from app.services.demo import DemoService, is_demo_organization
 from app.services.documents import DocumentService
 from app.services.rate_limit import RateLimiter
+from app.services.retention import DocumentDeletionService
 from app.storage.base import StorageError, StorageNotFound
 
 router = APIRouter(tags=["documents"])
@@ -126,6 +129,32 @@ async def list_documents(
 )
 async def get_document(context: DocumentRead) -> DocumentResponse:
     return DocumentResponse.model_validate(context.document)
+
+
+@router.delete(
+    "/documents/{document_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete a document, its dependent rows and stored object",
+)
+async def delete_document(
+    context: DocumentDelete,
+    session: DbSession,
+    storage: StorageDep,
+) -> Response:
+    if is_demo_organization(context.organization):
+        raise AppError(
+            "demo_action_disabled",
+            "Deleting demo fixtures is disabled.",
+            status_code=403,
+        )
+    await DocumentDeletionService(session, storage).delete(
+        context.document,
+        actor=context.user,
+        organization_id=context.organization.id,
+        request_id=get_request_id(),
+        reason="user",
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 async def _queue_for_processing(

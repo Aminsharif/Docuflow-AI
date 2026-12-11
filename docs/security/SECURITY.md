@@ -47,7 +47,7 @@ or external-action decisions.
 | 4 | Webhook spoofing/replay | HMAC-SHA256 over version/timestamp/raw body; constant-time verification; ±300 s replay window; stable event IDs; duplicate callback idempotency; authenticated callback route outside CSRF | No separate callback secret/rotation overlap; n8n dedup uses static data and can race. Tasks 4.4/4.5/4.7; rotation remains future work. |
 | 5 | Credential leakage | Secrets only server-side; integration config AES-GCM encrypted; masked API responses; JSON log allowlist; httpx request logging suppressed; `.env` git-ignored | Key rotation/rewrap not implemented; no external secrets manager integration. |
 | 6 | Brute force/abuse | PostgreSQL-backed shared fixed-window limits for login, registration, upload (user + organization quota), process, revalidate, review, integration management, execution retry, callbacks and demo creation; per-demo action quotas; `429` with `Retry-After`; hashed counter keys | Fixed-window boundary bursts and trusted-proxy IP handling remain. |
-| 7 | Data loss | PostgreSQL transactions; object storage writes before commit with best-effort cleanup; outbox/execution records persisted | No encrypted off-server backups or restore drill (6.3); no retention/deletion policy (5.8). |
+| 7 | Data loss | PostgreSQL transactions; object storage writes before commit with best-effort cleanup; outbox/execution records persisted; authorized deletion removes rows and objects; optional age-based document retention | No encrypted off-server backups or restore drill (6.3); no audit/outbox automatic pruning. |
 | 8 | Session theft / CSRF | Opaque server-side sessions; HttpOnly session cookie; Secure in production; SameSite=Lax; double-submit CSRF on unsafe API routes; session revocation/logout-all | No device management, MFA or anomaly detection. ADR-0002 scope. |
 | 9 | SSRF via integration test/dispatch | Production requires HTTPS and rejects literal private/loopback IPs; URL credentials rejected; timeouts; no redirects | Hostname DNS rebinding/internal-host resolution is not blocked; no outbound allowlist. Tighten before untrusted integration administration (5.2). |
 | 10 | Unauthorized approval / bypass | `documents.decide` enforced in route dependency and service; document row lock + version checks; submit/decide permission split; callbacks only update `workflow_executions`; approval/outbox atomic | Owner/Admin can decide by design; no separation-of-duties policy yet. Reviewer/approver assignment is not implemented. |
@@ -55,6 +55,7 @@ or external-action decisions.
 | 12 | Log/data leakage | Structured JSON allowlist; no document text/provider raw output in logs; sanitized errors; callback summaries allowlisted; no stack traces to clients | Third-party AI/OCR provider retention/training terms are not yet documented (5.8). |
 | 13 | Supply-chain/dependency risk | Lockfiles (`uv.lock`, `package-lock.json`); pinned versions; mocked provider tests; `pip-audit` and `npm audit` clean at implementation time; high-confidence tracked-file secret scan in CI | No automated dependency-update bot, SBOM, container scan or git-history secret scan. |
 | 14 | Demo misuse / real side effects (master §14) | Isolated demo user + organization per session; prepared fictional fixtures; uploads, extra organization creation, live processing and integration configuration blocked in code; per-action quotas; approval automation is simulated without HTTP; expiry and worker cleanup | Demo cleanup is periodic rather than immediate; cleanup failures are logged but not alerted. No public deployment yet. |
+| 15 | Privacy and deletion rights | Document deletion endpoint removes object, dependent rows and writes an audit entry; retention policy documented; AI/OCR/storage/n8n subprocessors disclosed; fictional demo data only | No organization self-service deletion, legal-hold support, automatic audit pruning or production privacy contact. |
 
 ## Authentication and authorization model
 
@@ -118,6 +119,7 @@ executions. Approval automation is simulated without HTTP. See `docs/architectur
 | GET | `/organizations/{id}/documents` | Auth | `documents.read` | Path org |
 | POST | `/organizations/{id}/documents` | Auth | `documents.upload` + upload rate limit | Path org |
 | GET | `/documents/{id}` | Auth | `documents.read` via document context | Document org |
+| DELETE | `/documents/{id}` | Auth | `documents.delete`; CSRF; object then DB deletion; audit | Document org |
 | GET | `/documents/{id}/content` | Auth | `documents.read`; inline preview option | Document org |
 | POST | `/documents/{id}/download-url` | Auth | `documents.read` before URL generation | Document org |
 | GET | `/documents/{id}/extractions` | Auth | `documents.read` | Document org |
@@ -199,8 +201,8 @@ executions. Approval automation is simulated without HTTP. See `docs/architectur
   default.
 - Three prepared fictional invoices are seeded: clean, missing invoice number and arithmetic
   discrepancy.
-- Demo uploads, extra organizations, live processing and integration management are blocked in the
-  API, not only hidden in the UI.
+- Demo uploads, extra organizations, live processing, integration management and fixture deletion
+  are blocked in the API, not only hidden in the UI.
 - Approval creates a simulated workflow success; the outbox dispatcher never opens an HTTP request
   for a demo organization.
 - Demo action quotas cover revalidation, review and approvals. Demo creation is IP rate-limited.
@@ -223,6 +225,7 @@ Security-relevant automated coverage:
 | Webhook failures/replay/approval immutability | `test_outbox_dispatcher.py`, `test_workflow_callbacks.py`, `test_failure_scenarios.py` |
 | AI extraction evaluation harness | `test_evaluation.py`; `evaluation/` fixtures and mock run |
 | Dependency and secret scanning | `pip-audit`, `npm audit`, `test_secret_scan.py`, `scripts/secret_scan.py` |
+| Document deletion, retention and cascade behaviour | `test_document_deletion.py` |
 | n8n signature/dedup logic | `n8n/tests/wf-01-verification.test.mjs` |
 | Browser end-to-end flows | `e2e/*.spec.ts`, `playwright.config.ts` |
 
@@ -238,7 +241,7 @@ cd ../.. && npm test && npm run test:n8n
 1. No malware scanning/parser isolation for arbitrary uploads.
 2. Fixed-window rate-limit boundary bursts and trusted-proxy IP handling.
 3. Demo cleanup is periodic; cleanup failures are logged but not alerted.
-4. No retention/deletion tooling or privacy notice.
+4. No organization/account self-service deletion, automatic audit pruning or configured production privacy contact.
 5. No encrypted backups/restore drill.
 6. DNS-rebinding/SSRF hardening for integration URLs.
 7. Webhook/integration secret rotation overlap.
@@ -256,6 +259,7 @@ cd ../.. && npm test && npm run test:n8n
 | AI evaluation harness review | Implementation agent | 2026-12-11 | Complete: 60 synthetic fixtures, mock CI run and versioned results; no live accuracy claim |
 | Browser E2E review | Implementation agent | 2026-12-11 | Complete: 7 Playwright flows including cross-tenant denial and demo expiry |
 | Dependency and secret scan review | Implementation agent | 2026-12-11 | Complete: no known vulnerabilities or tracked-file secrets; CI gates added |
+| Retention, deletion and privacy review | Implementation agent | 2026-12-11 | Complete: document deletion, optional retention cleanup, retention policy and privacy notice; organization deletion remains future work |
 | Product-owner security acceptance | Pending | — | Required before any public deployment |
 
 This sign-off covers engineering review of the current code only. It does not replace a penetration

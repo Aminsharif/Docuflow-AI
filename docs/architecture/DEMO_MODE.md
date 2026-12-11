@@ -59,6 +59,7 @@ While a demo session is active:
 | Process or retry a document | `403` | `demo_processing_disabled` |
 | Create/update/test an integration | `403` | `demo_integrations_disabled` |
 | Retry a workflow execution | `403` | `demo_automation_disabled` |
+| Delete a prepared fixture | `403` | `demo_action_disabled` |
 | Exceed revalidate/review/approval quota | `429` | `demo_quota_exceeded` |
 
 `DEMO_UPLOAD_QUOTA` is intentionally not configurable: uploads are always blocked in the public

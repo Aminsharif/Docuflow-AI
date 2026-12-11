@@ -586,6 +586,7 @@ VIEWER_FORBIDDEN = [
     RouteCase("POST", "/documents/{document}/process", expected=403),
     RouteCase("POST", "/documents/{document}/retry", expected=403),
     RouteCase("POST", "/documents/{document}/revalidate", expected=403),
+    RouteCase("DELETE", "/documents/{document}", expected=403),
     RouteCase(
         "PATCH",
         "/documents/{document}/invoice",
@@ -635,6 +636,7 @@ VIEWER_FORBIDDEN = [
 REVIEWER_FORBIDDEN = [
     RouteCase("PATCH", "/organizations/{org}", expected=403, json={"name": "Hijacked"}),
     RouteCase("GET", "/organizations/{org}/approvals", expected=403),
+    RouteCase("DELETE", "/documents/{document}", expected=403),
     RouteCase(
         "POST",
         "/documents/{document}/approve",
@@ -664,6 +666,7 @@ REVIEWER_FORBIDDEN = [
 
 APPROVER_FORBIDDEN = [
     RouteCase("PATCH", "/organizations/{org}", expected=403, json={"name": "Hijacked"}),
+    RouteCase("DELETE", "/documents/{document}", expected=403),
     RouteCase(
         "PATCH",
         "/documents/{document}/invoice",

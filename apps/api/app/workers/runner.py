@@ -15,6 +15,7 @@ from app.jobs.registry import JobRegistry
 from app.services.demo import DemoCleanup
 from app.services.outbox import OutboxDispatcher
 from app.services.processing import build_extract_invoice_handler
+from app.services.retention import RetentionCleanup
 from app.storage.factory import create_storage
 
 logger = logging.getLogger("app.workers")
@@ -56,6 +57,7 @@ async def run(
     stop = stop_event or asyncio.Event()
     engine = None
     demo_cleanup: DemoCleanup | None = None
+    retention_cleanup: RetentionCleanup | None = None
 
     if queue is None:
         engine = create_engine(resolved)
@@ -65,11 +67,9 @@ async def run(
         registry = JobRegistry({EXTRACT_INVOICE_JOB: build_extract_invoice_handler(resolved)})
         queue = JobQueue(session_factory, resolved, registry)
         dispatcher = dispatcher or OutboxDispatcher(session_factory, resolved)
-        demo_cleanup = DemoCleanup(
-            session_factory,
-            resolved,
-            create_storage(resolved),
-        )
+        storage = create_storage(resolved)
+        demo_cleanup = DemoCleanup(session_factory, resolved, storage)
+        retention_cleanup = RetentionCleanup(session_factory, resolved, storage)
 
     logger.info(
         "worker_started",
@@ -88,6 +88,13 @@ async def run(
             loops.append(
                 WorkerLoop(
                     demo_cleanup,
+                    poll_interval_seconds=resolved.job_poll_interval_seconds,
+                )
+            )
+        if retention_cleanup is not None and resolved.document_retention_days > 0:
+            loops.append(
+                WorkerLoop(
+                    retention_cleanup,
                     poll_interval_seconds=resolved.job_poll_interval_seconds,
                 )
             )

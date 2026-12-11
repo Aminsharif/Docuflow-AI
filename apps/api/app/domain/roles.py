@@ -17,6 +17,7 @@ class Permission(StrEnum):
     DOCUMENTS_SUBMIT = "documents.submit"
     DOCUMENTS_DECIDE = "documents.decide"
     DOCUMENTS_PROCESS = "documents.process"
+    DOCUMENTS_DELETE = "documents.delete"
     AUDIT_READ = "audit.read"
     INTEGRATIONS_READ = "integrations.read"
     INTEGRATIONS_MANAGE = "integrations.manage"
@@ -34,6 +35,7 @@ _ALL_ORGANIZATION_PERMISSIONS = frozenset(
         Permission.DOCUMENTS_SUBMIT,
         Permission.DOCUMENTS_DECIDE,
         Permission.DOCUMENTS_PROCESS,
+        Permission.DOCUMENTS_DELETE,
         Permission.AUDIT_READ,
         Permission.INTEGRATIONS_READ,
         Permission.INTEGRATIONS_MANAGE,

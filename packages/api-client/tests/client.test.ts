@@ -103,6 +103,25 @@ describe("createApiClient", () => {
     expect(calls[1]?.init?.method).toBe("POST");
   });
 
+  it("deletes a document with CSRF", async () => {
+    document.cookie = `${CSRF_COOKIE}=csrf-token-123; path=/`;
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const fetchImpl = fetchMock(async (input, init) => {
+      const url = String(input);
+      calls.push({ url, init });
+      if (url.endsWith("/auth/csrf")) {
+        return jsonResponse({ csrf_token: "csrf-token-123" });
+      }
+      return new Response(null, { status: 204 });
+    });
+    const api = createApiClient({ fetchImpl });
+
+    await expect(api.documents.delete("document-1")).resolves.toBeUndefined();
+
+    expect(calls[1]?.url).toBe("/api/v1/documents/document-1");
+    expect(calls[1]?.init?.method).toBe("DELETE");
+  });
+
   it("maps an error envelope to ApiError", async () => {
     document.cookie = `${CSRF_COOKIE}=csrf-token-123; path=/`;
     const fetchImpl = fetchMock(async (input) => {
