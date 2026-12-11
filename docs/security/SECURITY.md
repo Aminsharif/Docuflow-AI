@@ -46,7 +46,7 @@ or external-action decisions.
 | 3 | Prompt injection in documents | Explicit extraction-only system prompts; document text delimited and labelled untrusted; no tools/functions; Pydantic schema validation; AI never approves or triggers actions | Provider/model behavior can still be manipulated; evaluation/red-team coverage is task 5.5. |
 | 4 | Webhook spoofing/replay | HMAC-SHA256 over version/timestamp/raw body; constant-time verification; ±300 s replay window; stable event IDs; duplicate callback idempotency; authenticated callback route outside CSRF | No separate callback secret/rotation overlap; n8n dedup uses static data and can race. Tasks 4.4/4.5/4.7; rotation remains future work. |
 | 5 | Credential leakage | Secrets only server-side; integration config AES-GCM encrypted; masked API responses; JSON log allowlist; httpx request logging suppressed; `.env` git-ignored | Key rotation/rewrap not implemented; no external secrets manager integration. |
-| 6 | Brute force/abuse | PostgreSQL-backed shared fixed-window limits for login, registration, upload (user + organization quota), process, revalidate, review, integration management, execution retry and callbacks; `429` with `Retry-After`; hashed counter keys | Fixed-window boundary bursts and trusted-proxy IP handling remain; demo quotas are task 5.4. |
+| 6 | Brute force/abuse | PostgreSQL-backed shared fixed-window limits for login, registration, upload (user + organization quota), process, revalidate, review, integration management, execution retry, callbacks and demo creation; per-demo action quotas; `429` with `Retry-After`; hashed counter keys | Fixed-window boundary bursts and trusted-proxy IP handling remain. |
 | 7 | Data loss | PostgreSQL transactions; object storage writes before commit with best-effort cleanup; outbox/execution records persisted | No encrypted off-server backups or restore drill (6.3); no retention/deletion policy (5.8). |
 | 8 | Session theft / CSRF | Opaque server-side sessions; HttpOnly session cookie; Secure in production; SameSite=Lax; double-submit CSRF on unsafe API routes; session revocation/logout-all | No device management, MFA or anomaly detection. ADR-0002 scope. |
 | 9 | SSRF via integration test/dispatch | Production requires HTTPS and rejects literal private/loopback IPs; URL credentials rejected; timeouts; no redirects | Hostname DNS rebinding/internal-host resolution is not blocked; no outbound allowlist. Tighten before untrusted integration administration (5.2). |
@@ -54,7 +54,7 @@ or external-action decisions.
 | 11 | AI or automation mutates approval | AI path has no approval code; callbacks cannot touch documents/approvals; automation failure leaves approval unchanged | Integration/credential compromise could send events elsewhere; outbound allowlist and HMAC rotation remain future. |
 | 12 | Log/data leakage | Structured JSON allowlist; no document text/provider raw output in logs; sanitized errors; callback summaries allowlisted; no stack traces to clients | Third-party AI/OCR provider retention/training terms are not yet documented (5.8). |
 | 13 | Supply-chain/dependency risk | Lockfiles (`uv.lock`, `package-lock.json`); pinned major versions; mocked provider tests | `pip-audit`/`npm audit` and secret scanning are task 5.7. |
-| 14 | Demo misuse / real side effects (master §14) | Demo mode/sessions not implemented; no deployment; n8n actions are sandbox-only; no email/payment integrations | **Public arbitrary demo uploads are blocked by policy, not code.** Task 5.4 must add demo sessions, quotas, cleanup and isolated fixtures before exposing a public upload demo. |
+| 14 | Demo misuse / real side effects (master §14) | Isolated demo user + organization per session; prepared fictional fixtures; uploads, extra organization creation, live processing and integration configuration blocked in code; per-action quotas; approval automation is simulated without HTTP; expiry and worker cleanup | Demo cleanup is periodic rather than immediate; cleanup failures are logged but not alerted. No public deployment yet. |
 
 ## Authentication and authorization model
 
@@ -86,6 +86,16 @@ document ownership and return `404` when the resource is not visible.
 | POST | `/auth/logout` | Auth | Revokes current session + CSRF | Self |
 | POST | `/auth/logout-all` | Auth | Revokes all user sessions + CSRF | Self |
 | GET | `/users/me` | Auth | Self only | Self |
+
+### Public demo
+
+| Method | Path | Auth | Permission / protection | Tenant scope |
+|---|---|---|---|---|
+| POST | `/demo/sessions` | Public | CSRF + IP rate limit; `DEMO_MODE` must be enabled | Creates isolated demo org/user/session |
+| GET | `/demo/session` | Demo auth | Active demo session only | Current demo session |
+
+Demo sessions cannot upload, create organizations, process documents, manage integrations or retry
+executions. Approval automation is simulated without HTTP. See `docs/architecture/DEMO_MODE.md`.
 
 ### Organizations, members and queues
 
@@ -185,12 +195,18 @@ document ownership and return `404` when the resource is not visible.
 
 ## Demo safety
 
-- No public deployment exists.
-- Product policy: **no arbitrary public demo uploads** until abuse controls, malware scanning and
-  cost controls are implemented.
-- Demo sessions, quotas, isolated namespace, prepared fixtures and cleanup are **not implemented**
-  (task 5.4).
-- n8n sandbox actions are simulated; no real email, payment or accounting calls are configured.
+- `DEMO_MODE` creates an isolated demo user and organization per session with a one-hour expiry by
+  default.
+- Three prepared fictional invoices are seeded: clean, missing invoice number and arithmetic
+  discrepancy.
+- Demo uploads, extra organizations, live processing and integration management are blocked in the
+  API, not only hidden in the UI.
+- Approval creates a simulated workflow success; the outbox dispatcher never opens an HTTP request
+  for a demo organization.
+- Demo action quotas cover revalidation, review and approvals. Demo creation is IP rate-limited.
+- Expired demo organizations, users, sessions, database rows and stored objects are removed by the
+  worker cleanup loop.
+- No real email, payment or accounting calls are configured.
 
 ## Verification evidence
 
@@ -201,6 +217,7 @@ Security-relevant automated coverage:
 | Auth, CSRF, sessions, rate limits | `test_auth.py`, `test_errors.py`, `test_permissions.py` |
 | Cross-tenant documents/downloads | `test_uploads.py`, `test_document_reads.py` |
 | Cross-tenant/IDOR matrix (all current routes, mixed paths, lists, roles, callback) | `test_tenant_isolation.py` |
+| Demo isolation, quotas, expiry, cleanup and simulated automation | `test_demo.py` |
 | Validation/invoice/review authorization | `test_validation_routes.py`, `test_invoice_routes.py`, `test_review_routes.py` |
 | Integrations/executions | `test_integration_routes.py`, `test_execution_history_routes.py` |
 | Webhook failures/replay/approval immutability | `test_outbox_dispatcher.py`, `test_workflow_callbacks.py`, `test_failure_scenarios.py` |
@@ -216,8 +233,8 @@ cd ../.. && npm test && npm run test:n8n
 ## Residual risks blocking public deployment
 
 1. No malware scanning/parser isolation for arbitrary uploads.
-2. Fixed-window rate-limit boundary bursts, trusted-proxy IP handling and demo quotas.
-3. No demo isolation/session quotas/cleanup.
+2. Fixed-window rate-limit boundary bursts and trusted-proxy IP handling.
+3. Demo cleanup is periodic; cleanup failures are logged but not alerted.
 4. No retention/deletion tooling or privacy notice.
 5. No encrypted backups/restore drill.
 6. DNS-rebinding/SSRF hardening for integration URLs.
@@ -231,6 +248,7 @@ cd ../.. && npm test && npm run test:n8n
 | Threat model and controls | Implementation agent | 2026-12-10 | Complete |
 | Route-by-route authorization review | Implementation agent | 2026-12-10 | Complete |
 | Cross-tenant test evidence review | Implementation agent | 2026-12-10 | Complete: 41-case matrix across all current routes |
+| Demo isolation and cleanup review | Implementation agent | 2026-12-11 | Complete: isolated sessions, quotas, blocked actions, simulated automation and cleanup tests |
 | Product-owner security acceptance | Pending | — | Required before any public deployment |
 
 This sign-off covers engineering review of the current code only. It does not replace a penetration

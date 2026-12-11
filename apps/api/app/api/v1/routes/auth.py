@@ -1,9 +1,10 @@
 """Authentication routes: registration, login, logout, CSRF bootstrap."""
 
-from typing import Annotated, Any, Literal, cast
+from typing import Annotated, cast
 
 from fastapi import APIRouter, Depends, Request, Response, status
 
+from app.api.cookies import clear_auth_cookies, set_csrf_cookie, set_session_cookie
 from app.api.deps import DbSession, get_current_auth
 from app.core.config import Settings
 from app.core.security import (
@@ -15,8 +16,6 @@ from app.services.auth import AuthenticatedUser, AuthService
 from app.services.rate_limit import RateLimiter
 
 router = APIRouter(prefix="/auth", tags=["auth"])
-
-SameSite = Literal["lax", "strict", "none"]
 
 
 def _settings(request: Request) -> Settings:
@@ -32,67 +31,12 @@ def _user_agent(request: Request) -> str | None:
     return value[:512] if value else None
 
 
-def _session_cookie_kwargs(settings: Settings) -> dict[str, Any]:
-    samesite: SameSite = "lax"
-    return {
-        "httponly": True,
-        "secure": settings.cookie_secure,
-        "samesite": samesite,
-        "path": "/",
-        "max_age": settings.session_ttl_minutes * 60,
-    }
-
-
-def _csrf_cookie_kwargs(settings: Settings) -> dict[str, Any]:
-    samesite: SameSite = "lax"
-    return {
-        "httponly": False,
-        "secure": settings.cookie_secure,
-        "samesite": samesite,
-        "path": "/",
-        "max_age": settings.session_ttl_minutes * 60,
-    }
-
-
-def _set_session_cookie(response: Response, token: str, settings: Settings) -> None:
-    response.set_cookie(
-        key=settings.session_cookie_name,
-        value=token,
-        **_session_cookie_kwargs(settings),
-    )
-
-
-def _set_csrf_cookie(response: Response, token: str, settings: Settings) -> None:
-    response.set_cookie(
-        key=settings.csrf_cookie_name,
-        value=token,
-        **_csrf_cookie_kwargs(settings),
-    )
-
-
-def _clear_auth_cookies(response: Response, settings: Settings) -> None:
-    response.delete_cookie(
-        key=settings.session_cookie_name,
-        path="/",
-        secure=settings.cookie_secure,
-        httponly=True,
-        samesite="lax",
-    )
-    response.delete_cookie(
-        key=settings.csrf_cookie_name,
-        path="/",
-        secure=settings.cookie_secure,
-        httponly=False,
-        samesite="lax",
-    )
-
-
 @router.get("/csrf", response_model=CsrfResponse, summary="Issue a CSRF token")
 async def issue_csrf(request: Request, response: Response) -> CsrfResponse:
     settings = _settings(request)
     existing = request.cookies.get(settings.csrf_cookie_name)
     token = existing if existing else generate_csrf_token()
-    _set_csrf_cookie(response, token, settings)
+    set_csrf_cookie(response, token, settings)
     return CsrfResponse(csrf_token=token)
 
 
@@ -129,8 +73,8 @@ async def register(
         ip_hash=hash_client_ip(ip, settings.app_secret_key),
     )
 
-    _set_session_cookie(response, token, settings)
-    _set_csrf_cookie(response, generate_csrf_token(), settings)
+    set_session_cookie(response, token, settings)
+    set_csrf_cookie(response, generate_csrf_token(), settings)
     return UserResponse.model_validate(user)
 
 
@@ -162,8 +106,8 @@ async def login(
         ip_hash=hash_client_ip(ip, settings.app_secret_key),
     )
 
-    _set_session_cookie(response, token, settings)
-    _set_csrf_cookie(response, generate_csrf_token(), settings)
+    set_session_cookie(response, token, settings)
+    set_csrf_cookie(response, generate_csrf_token(), settings)
     return UserResponse.model_validate(user)
 
 
@@ -177,7 +121,7 @@ async def logout(
     await AuthService(session, settings).revoke_session(auth.session)
 
     response = Response(status_code=status.HTTP_204_NO_CONTENT)
-    _clear_auth_cookies(response, settings)
+    clear_auth_cookies(response, settings)
     return response
 
 
@@ -195,5 +139,5 @@ async def logout_all(
     await AuthService(session, settings).revoke_all_sessions(auth.user.id)
 
     response = Response(status_code=status.HTTP_204_NO_CONTENT)
-    _clear_auth_cookies(response, settings)
+    clear_auth_cookies(response, settings)
     return response

@@ -27,6 +27,7 @@ from app.schemas.organizations import (
     OrganizationResponse,
     OrganizationUpdate,
 )
+from app.services.demo import DemoService
 from app.services.organizations import OrganizationService
 
 router = APIRouter(prefix="/organizations", tags=["organizations"])
@@ -43,6 +44,7 @@ def _organization_response(organization: Organization, role: str) -> Organizatio
         slug=organization.slug,
         default_currency=organization.default_currency,
         role=role,
+        is_demo=bool(organization.settings_json.get("demo")),
         created_at=organization.created_at,
     )
 
@@ -85,6 +87,11 @@ async def create_organization(
     auth: CurrentAuth,
     session: DbSession,
 ) -> OrganizationResponse:
+    await DemoService(session, _settings(request)).assert_not_demo(
+        auth.session.id,
+        code="demo_organization_disabled",
+        message="Creating additional organizations is disabled in the public demo.",
+    )
     service = OrganizationService(session)
     organization, membership = await service.create(
         auth.user,

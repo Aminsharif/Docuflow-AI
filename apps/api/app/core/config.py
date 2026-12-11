@@ -92,6 +92,15 @@ class Settings(BaseSettings):
     outbox_retry_max_seconds: int = Field(default=300, gt=0)
     outbox_lease_seconds: int = Field(default=300, gt=0)
 
+    demo_mode: bool = False
+    demo_session_ttl_minutes: int = Field(default=60, gt=0, le=1440)
+    demo_revalidate_quota: int = Field(default=10, ge=0, le=100)
+    demo_review_quota: int = Field(default=20, ge=0, le=100)
+    demo_approval_quota: int = Field(default=5, ge=0, le=100)
+    demo_session_rate_limit_attempts: int = Field(default=5, gt=0)
+    demo_session_rate_limit_window_seconds: int = Field(default=3600, gt=0)
+    demo_cleanup_interval_seconds: int = Field(default=300, gt=0)
+
     max_upload_mb: int = Field(default=10, gt=0, le=50)
     max_pages: int = Field(default=25, gt=0, le=100)
     max_extracted_text_chars: int = Field(default=200_000, gt=0, le=2_000_000)

@@ -346,7 +346,24 @@ callback state.
 
 Indexes: `(organization_id, created_at)`, `(status)`.
 
-`demo_sessions` is introduced in Phase 5. Money columns will use `NUMERIC(18,4)` per ADR-0006.
+### `demo_sessions`
+
+Added by migration `2c08604ea6ff` (Phase 5.4). Short-lived public demo sessions with prepared
+fixtures.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | UUID | PK |
+| `user_id` | UUID | FK → users, CASCADE |
+| `organization_id` | UUID | FK → organizations, CASCADE |
+| `session_id` | UUID | FK → sessions, CASCADE, **UNIQUE** |
+| `token_hash` | varchar(64) | SHA-256 token hash, **UNIQUE** |
+| `status` | varchar(20) | active/expired/closed (CHECK) |
+| `quota_json` | JSONB | Per-action limits and usage counters |
+| `created_at` | timestamptz | UTC |
+| `expires_at` | timestamptz | Demo expiry and cleanup cutoff |
+
+Indexes: `(expires_at)`, `(organization_id)`, `(user_id)`.
 
 ## Local setup
 
@@ -377,4 +394,5 @@ uv run alembic revision --autogenerate -m "describe change"
 
 ## Deferred tables
 
-`demo_sessions` is introduced in Phase 5. Money columns will use `NUMERIC(18,4)` per ADR-0006.
+No additional Release 1 tables are planned beyond the future Release 1.1 operational-hardening
+scope.

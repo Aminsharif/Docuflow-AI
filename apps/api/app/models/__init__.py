@@ -2,6 +2,7 @@
 
 from app.models.approval import Approval
 from app.models.audit import AuditLog
+from app.models.demo import DemoSession
 from app.models.document import Document
 from app.models.field_change import FieldChange
 from app.models.idempotency import IdempotencyKey
@@ -21,6 +22,7 @@ from app.models.workflow import WorkflowExecution
 __all__ = [
     "Approval",
     "AuditLog",
+    "DemoSession",
     "Document",
     "ExtractionRun",
     "FieldChange",

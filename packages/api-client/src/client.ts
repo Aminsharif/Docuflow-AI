@@ -26,6 +26,7 @@ export type IntegrationCreateInput = Schemas["IntegrationCreate"];
 export type IntegrationUpdateInput = Schemas["IntegrationUpdate"];
 export type WorkflowExecution = Schemas["WorkflowExecutionResponse"];
 export type WorkflowExecutionList = Schemas["WorkflowExecutionListResponse"];
+export type DemoSession = Schemas["DemoSessionResponse"];
 
 export type OrganizationRole = "owner" | "admin" | "reviewer" | "approver" | "viewer";
 
@@ -143,6 +144,10 @@ export interface ApiClient {
     current: () => Promise<Organization>;
     create: (input: CreateOrganizationInput) => Promise<Organization>;
     switch: (organizationId: string) => Promise<Organization>;
+  };
+  demo: {
+    start: () => Promise<DemoSession>;
+    current: () => Promise<DemoSession>;
   };
   documents: {
     list: (
@@ -349,6 +354,10 @@ export function createApiClient(config: ApiClientConfig = {}): ApiClient {
           `/organizations/${encodeURIComponent(organizationId)}/switch`,
           { method: "POST" },
         ),
+    },
+    demo: {
+      start: () => request<DemoSession>("/demo/sessions", { method: "POST" }),
+      current: () => request<DemoSession>("/demo/session"),
     },
     documents: {
       list: (organizationId, query) =>

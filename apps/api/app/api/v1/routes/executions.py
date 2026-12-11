@@ -6,6 +6,7 @@ from typing import Annotated, Literal, cast
 from fastapi import APIRouter, Query, Request, status
 
 from app.api.deps import (
+    CurrentAuth,
     DbSession,
     OrgIntegrationsManage,
     OrgIntegrationsRead,
@@ -16,6 +17,7 @@ from app.schemas.executions import (
     WorkflowExecutionListResponse,
     WorkflowExecutionResponse,
 )
+from app.services.demo import DemoService
 from app.services.executions import ExecutionRecord, WorkflowExecutionService
 from app.services.rate_limit import RateLimiter
 
@@ -107,10 +109,16 @@ async def get_execution(
 async def retry_execution(
     request: Request,
     context: OrgIntegrationsManage,
+    auth: CurrentAuth,
     session: DbSession,
     execution_id: uuid.UUID,
 ) -> WorkflowExecutionResponse:
     settings = cast(Settings, request.app.state.settings)
+    await DemoService(session, settings).assert_not_demo(
+        auth.session.id,
+        code="demo_automation_disabled",
+        message="Automation retries are disabled in the public demo.",
+    )
     await RateLimiter(session, settings).check(
         "execution.retry",
         f"{context.organization.id}:{context.user.id}",

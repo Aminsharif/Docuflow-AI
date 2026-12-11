@@ -275,7 +275,7 @@ Planned variables, to be introduced as tasks require them:
 | Storage | `STORAGE_BACKEND`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_ENDPOINT`, `LOCAL_STORAGE_PATH`, `PRESIGN_TTL_SECONDS` |
 | AI/OCR | `OPENAI_API_KEY`, `OPENAI_MODEL`, `OCR_PROVIDER`, `AI_TIMEOUT_SECONDS`, `MAX_PAGES`, `MAX_UPLOAD_MB` |
 | n8n | `N8N_WEBHOOK_URL`, `N8N_WEBHOOK_SECRET`, `WEBHOOK_REPLAY_WINDOW_SECONDS`, `OUTBOX_MAX_ATTEMPTS` |
-| Demo | `DEMO_MODE`, `DEMO_SESSION_TTL_MINUTES`, `DEMO_UPLOAD_QUOTA` |
+| Demo | `DEMO_MODE`, `DEMO_SESSION_TTL_MINUTES`, `DEMO_REVALIDATE_QUOTA`, `DEMO_REVIEW_QUOTA`, `DEMO_APPROVAL_QUOTA`, `DEMO_SESSION_RATE_LIMIT_*`, `DEMO_CLEANUP_INTERVAL_SECONDS` |
 | Email | `EMAIL_PROVIDER`, `EMAIL_FROM`, `EMAIL_API_KEY` |
 | Frontend | `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_APP_NAME` |
 
@@ -395,5 +395,6 @@ task 1.3 needs a PostgreSQL role able to create `docuflow_dev` and `docuflow_tes
 | 2026-12-10 | 5.1 Threat model and security review | Complete | `docs/security/SECURITY.md` covering 14 threat categories, trust boundaries, secrets/logging, tenant isolation, route-by-route authorization checklist and residual deployment blockers; 370 backend + 6 workflow tests referenced |
 | 2026-12-10 | 5.2 Rate limiting and abuse controls | Complete | PostgreSQL shared fixed-window limiter with atomic counters and hashed keys; limits for auth, upload (user + org quota), process, revalidate, review, integrations, execution retry and callbacks; `Retry-After` headers; 10 new tests (380 backend) |
 | 2026-12-10 | 5.3 Cross-tenant and IDOR test matrix | Complete | 41-case matrix covering every org/document route, mixed own-path/foreign-resource IDOR attempts, active-org cookie abuse, list/filter leakage, viewer/reviewer/approver role denials and a cross-tenant callback rejection; `docs/testing/TENANT_ISOLATION.md` (421 backend total) |
-| - | 5.4 Demo mode | Next | Demo sessions with hashed tokens, expiry, quotas, isolated namespace, prepared fixtures and cleanup |
+| 2026-12-11 | 5.4 Demo mode | Complete | Isolated demo user/organization per session with hashed token, 60-minute expiry and per-action quotas; three prepared fictional fixtures; uploads, extra organizations, live processing and integration configuration blocked in code; approval automation simulated without HTTP; worker cleanup deletes rows and objects; `/demo` entry page and sandbox banner; 8 new backend + 1 client test (429 backend, 25 web, 15 client) |
+| - | 5.5 AI evaluation harness | Next | Fiction/licensed fixtures, ground truth, accuracy/latency/cost reporting and versioned results |
 

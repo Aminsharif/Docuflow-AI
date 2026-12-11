@@ -106,6 +106,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/demo/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the active demo session */
+        get: operations["get_demo_session_api_v1_demo_session_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/demo/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start an isolated public demo session */
+        post: operations["start_demo_session_api_v1_demo_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/{document_id}": {
         parameters: {
             query?: never;
@@ -742,6 +776,45 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** DemoQuotaInfo */
+        DemoQuotaInfo: {
+            /** Limits */
+            limits: {
+                [key: string]: number;
+            };
+            /** Usage */
+            usage: {
+                [key: string]: number;
+            };
+        };
+        /** DemoSessionResponse */
+        DemoSessionResponse: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Organization Id
+             * Format: uuid
+             */
+            organization_id: string;
+            quotas: components["schemas"]["DemoQuotaInfo"];
+            /** Remaining Seconds */
+            remaining_seconds: number;
+            /** Sandbox Notice */
+            sandbox_notice: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
         /** DocumentListResponse */
         DocumentListResponse: {
             /** Items */
@@ -1135,6 +1208,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Is Demo
+             * @default false
+             */
+            is_demo: boolean;
             /** Name */
             name: string;
             /** Role */
@@ -1491,6 +1569,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkflowCallbackResponse"];
+                };
+            };
+        };
+    };
+    get_demo_session_api_v1_demo_session_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoSessionResponse"];
+                };
+            };
+        };
+    };
+    start_demo_session_api_v1_demo_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoSessionResponse"];
                 };
             };
         };

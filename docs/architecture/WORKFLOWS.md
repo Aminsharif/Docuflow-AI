@@ -48,6 +48,12 @@ detail returns one execution. Both require `integrations.read`.
 records `workflow.retry_requested` in the audit log. The execution becomes `retry_scheduled` and
 the dispatcher processes it normally. Document approval state is never changed.
 
+## Demo organizations
+
+Organizations with `settings_json.demo = true` never open an outbound HTTP request. The dispatcher
+records a `succeeded` execution with a `sandbox: true` summary and marks the event `dispatched`.
+See [`DEMO_MODE.md`](DEMO_MODE.md).
+
 ## Configuration
 
 No new environment variables. Authentication and execution status use the existing integration
@@ -57,5 +63,5 @@ signing secret and outbox dispatcher settings.
 
 - Execution UI.
 - Automatic timeout reaper.
-- Callback IP allowlists and rate limiting.
+- Callback IP allowlists.
 - Outbox/execution retention and pruning.

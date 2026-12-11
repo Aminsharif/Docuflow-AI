@@ -6,6 +6,7 @@ from typing import cast
 from fastapi import APIRouter, Request, status
 
 from app.api.deps import (
+    CurrentAuth,
     DbSession,
     OrgIntegrationsManage,
     OrgIntegrationsRead,
@@ -17,6 +18,7 @@ from app.schemas.integrations import (
     IntegrationResponse,
     IntegrationUpdate,
 )
+from app.services.demo import DemoService
 from app.services.integrations import IntegrationService
 from app.services.rate_limit import RateLimiter
 
@@ -34,9 +36,15 @@ def _service(request: Request, session: DbSession) -> IntegrationService:
 async def _enforce_manage_limit(
     request: Request,
     context: OrgIntegrationsManage,
+    auth: CurrentAuth,
     session: DbSession,
 ) -> None:
     settings = _settings(request)
+    await DemoService(session, settings).assert_not_demo(
+        auth.session.id,
+        code="demo_integrations_disabled",
+        message="Integration configuration is disabled in the public demo.",
+    )
     await RateLimiter(session, settings).check(
         "integrations.manage",
         f"{context.organization.id}:{context.user.id}",
@@ -85,10 +93,11 @@ async def get_integration(
 async def create_integration(
     request: Request,
     context: OrgIntegrationsManage,
+    auth: CurrentAuth,
     session: DbSession,
     payload: IntegrationCreate,
 ) -> IntegrationResponse:
-    await _enforce_manage_limit(request, context, session)
+    await _enforce_manage_limit(request, context, auth, session)
     return await _service(request, session).create(
         context.organization.id,
         payload,
@@ -103,11 +112,12 @@ async def create_integration(
 async def update_integration(
     request: Request,
     context: OrgIntegrationsManage,
+    auth: CurrentAuth,
     session: DbSession,
     integration_id: uuid.UUID,
     payload: IntegrationUpdate,
 ) -> IntegrationResponse:
-    await _enforce_manage_limit(request, context, session)
+    await _enforce_manage_limit(request, context, auth, session)
     return await _service(request, session).update(
         context.organization.id,
         integration_id,
@@ -123,10 +133,11 @@ async def update_integration(
 async def test_integration(
     request: Request,
     context: OrgIntegrationsManage,
+    auth: CurrentAuth,
     session: DbSession,
     integration_id: uuid.UUID,
 ) -> IntegrationResponse:
-    await _enforce_manage_limit(request, context, session)
+    await _enforce_manage_limit(request, context, auth, session)
     return await _service(request, session).test_connection(
         context.organization.id,
         integration_id,

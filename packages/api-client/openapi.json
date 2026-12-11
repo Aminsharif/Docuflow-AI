@@ -316,6 +316,77 @@
         "title": "DecisionRequest",
         "type": "object"
       },
+      "DemoQuotaInfo": {
+        "properties": {
+          "limits": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Limits",
+            "type": "object"
+          },
+          "usage": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Usage",
+            "type": "object"
+          }
+        },
+        "required": [
+          "limits",
+          "usage"
+        ],
+        "title": "DemoQuotaInfo",
+        "type": "object"
+      },
+      "DemoSessionResponse": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "organization_id": {
+            "format": "uuid",
+            "title": "Organization Id",
+            "type": "string"
+          },
+          "quotas": {
+            "$ref": "#/components/schemas/DemoQuotaInfo"
+          },
+          "remaining_seconds": {
+            "minimum": 0.0,
+            "title": "Remaining Seconds",
+            "type": "integer"
+          },
+          "sandbox_notice": {
+            "title": "Sandbox Notice",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "organization_id",
+          "user_id",
+          "expires_at",
+          "remaining_seconds",
+          "quotas",
+          "sandbox_notice"
+        ],
+        "title": "DemoSessionResponse",
+        "type": "object"
+      },
       "DocumentListResponse": {
         "properties": {
           "items": {
@@ -1549,6 +1620,11 @@
             "title": "Id",
             "type": "string"
           },
+          "is_demo": {
+            "default": false,
+            "title": "Is Demo",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -2239,6 +2315,48 @@
         "summary": "Receive an authenticated n8n workflow callback",
         "tags": [
           "automation-callbacks"
+        ]
+      }
+    },
+    "/api/v1/demo/session": {
+      "get": {
+        "operationId": "get_demo_session_api_v1_demo_session_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoSessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read the active demo session",
+        "tags": [
+          "demo"
+        ]
+      }
+    },
+    "/api/v1/demo/sessions": {
+      "post": {
+        "operationId": "start_demo_session_api_v1_demo_sessions_post",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoSessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Start an isolated public demo session",
+        "tags": [
+          "demo"
         ]
       }
     },

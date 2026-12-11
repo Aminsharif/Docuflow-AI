@@ -25,7 +25,7 @@ from app.domain.outbox import (
 from app.domain.workflows import TERMINAL_WORKFLOW_STATUSES
 from app.integrations.crypto import IntegrationCrypto, IntegrationCryptoError
 from app.jobs.queue import compute_retry_delay
-from app.models import Integration, OutboxEvent, WorkflowExecution
+from app.models import Integration, Organization, OutboxEvent, WorkflowExecution
 from app.validation import format_decimal
 
 logger = logging.getLogger(__name__)
@@ -144,6 +144,27 @@ class OutboxDispatcher:
         async with self._session_factory() as session:
             stored = await session.get(OutboxEvent, event.id, with_for_update=True)
             if stored is None or stored.status != OUTBOX_DISPATCHING:
+                return
+
+            organization = await session.get(Organization, stored.organization_id)
+            if organization is not None and bool(organization.settings_json.get("demo")):
+                await self._record_execution(
+                    session,
+                    stored,
+                    None,
+                    status="succeeded",
+                    now=now,
+                    summary={
+                        "sandbox": True,
+                        "message": ("Simulated sandbox action. No external system was called."),
+                    },
+                )
+                await self._finish(
+                    session,
+                    stored,
+                    status=OUTBOX_DISPATCHED,
+                    error=None,
+                )
                 return
 
             integration = await session.scalar(

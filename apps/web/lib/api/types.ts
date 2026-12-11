@@ -3,6 +3,7 @@ export type {
   ApprovalQueueItem,
   AuditLogItem,
   AuditLogList,
+  DemoSession,
   Document,
   DocumentList,
   DownloadUrl,

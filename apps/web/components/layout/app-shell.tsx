@@ -197,6 +197,14 @@ function WorkspaceHeader() {
         </div>
       ) : null}
 
+      {current?.is_demo ? (
+        <div className="border-t bg-amber-50 px-4 py-2 text-xs text-amber-900 sm:px-6 lg:px-8">
+          <span className="font-medium">Sandbox demo.</span> Prepared fictional
+          invoices only. No real emails, payments, webhooks or uploads are
+          performed.
+        </div>
+      ) : null}
+
       <div className="border-t px-2 py-2 lg:hidden">
         <NavLinks pathname={pathname} mobile />
       </div>

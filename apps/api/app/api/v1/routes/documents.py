@@ -7,6 +7,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile, status
 
 from app.api.deps import (
+    CurrentAuth,
     DbSession,
     DocumentProcess,
     DocumentRead,
@@ -31,6 +32,7 @@ from app.schemas.documents import (
     DocumentResponse,
     DownloadUrlResponse,
 )
+from app.services.demo import DemoService
 from app.services.documents import DocumentService
 from app.services.rate_limit import RateLimiter
 from app.storage.base import StorageError, StorageNotFound
@@ -51,10 +53,15 @@ def _settings(request: Request) -> Settings:
 async def upload_document(
     request: Request,
     context: OrgDocumentsUpload,
+    auth: CurrentAuth,
     session: DbSession,
     storage: StorageDep,
     file: Annotated[UploadFile, File(description="PDF, JPG or PNG invoice")],
 ) -> DocumentResponse:
+    await DemoService(session, _settings(request)).assert_upload_allowed(
+        auth.session.id,
+        context.organization,
+    )
     limiter = RateLimiter(session, _settings(request))
     await limiter.check(
         "upload.user",
@@ -184,8 +191,14 @@ async def _queue_for_processing(
 async def process_document(
     request: Request,
     context: DocumentProcess,
+    auth: CurrentAuth,
     session: DbSession,
 ) -> DocumentResponse:
+    await DemoService(session, _settings(request)).assert_not_demo(
+        auth.session.id,
+        code="demo_processing_disabled",
+        message="Live processing is disabled in the public demo.",
+    )
     return await _queue_for_processing(
         request,
         context.document,
@@ -205,8 +218,14 @@ async def process_document(
 async def retry_document(
     request: Request,
     context: DocumentProcess,
+    auth: CurrentAuth,
     session: DbSession,
 ) -> DocumentResponse:
+    await DemoService(session, _settings(request)).assert_not_demo(
+        auth.session.id,
+        code="demo_processing_disabled",
+        message="Live processing is disabled in the public demo.",
+    )
     return await _queue_for_processing(
         request,
         context.document,

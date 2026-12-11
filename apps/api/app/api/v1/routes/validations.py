@@ -4,10 +4,11 @@ from typing import cast
 
 from fastapi import APIRouter, Request
 
-from app.api.deps import DbSession, DocumentProcess, DocumentRead
+from app.api.deps import CurrentAuth, DbSession, DocumentProcess, DocumentRead
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.schemas.validation import ValidationFindingResponse, ValidationResponse
+from app.services.demo import DemoService
 from app.services.rate_limit import RateLimiter
 from app.services.validation import ValidationBundle, ValidationService
 
@@ -74,9 +75,11 @@ async def get_validation(
 async def revalidate(
     request: Request,
     context: DocumentProcess,
+    auth: CurrentAuth,
     session: DbSession,
 ) -> ValidationResponse:
     settings = _settings(request)
+    await DemoService(session, settings).consume(auth.session.id, "revalidate")
     await RateLimiter(session, settings).check(
         "document.revalidate",
         f"{context.organization.id}:{context.user.id}",

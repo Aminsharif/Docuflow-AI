@@ -4,6 +4,7 @@ import {
   ApiError,
   createApiClient,
   getErrorMessage,
+  type DemoSession,
   type User,
 } from "../src";
 
@@ -17,6 +18,19 @@ const USER: User = {
 };
 
 const CSRF_COOKIE = "docuflow_csrf";
+
+const DEMO: DemoSession = {
+  id: "33333333-3333-3333-3333-333333333333",
+  organization_id: "44444444-4444-4444-4444-444444444444",
+  user_id: "55555555-5555-5555-5555-555555555555",
+  expires_at: "2026-12-11T12:00:00Z",
+  remaining_seconds: 3600,
+  quotas: {
+    limits: { upload: 0, revalidate: 10, review: 20, approval: 5 },
+    usage: { upload: 0, revalidate: 0, review: 0, approval: 0 },
+  },
+  sandbox_notice: "Sandbox demo.",
+};
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -67,6 +81,26 @@ describe("createApiClient", () => {
     const headers = new Headers(calls[1]?.init?.headers);
     expect(headers.get("X-CSRF-Token")).toBe("csrf-token-123");
     expect(headers.get("Content-Type")).toBe("application/json");
+  });
+
+  it("starts a demo session with CSRF", async () => {
+    document.cookie = `${CSRF_COOKIE}=csrf-token-123; path=/`;
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const fetchImpl = fetchMock(async (input, init) => {
+      const url = String(input);
+      calls.push({ url, init });
+      if (url.endsWith("/auth/csrf")) {
+        return jsonResponse({ csrf_token: "csrf-token-123" });
+      }
+      return jsonResponse(DEMO, 201);
+    });
+    const api = createApiClient({ fetchImpl });
+
+    await expect(api.demo.start()).resolves.toEqual(DEMO);
+
+    expect(calls).toHaveLength(2);
+    expect(calls[1]?.url).toBe("/api/v1/demo/sessions");
+    expect(calls[1]?.init?.method).toBe("POST");
   });
 
   it("maps an error envelope to ApiError", async () => {

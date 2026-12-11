@@ -43,6 +43,19 @@ export default function LoginPage() {
           Create an account
         </Link>
       </p>
+
+      <div className="rounded-lg border bg-muted/40 p-4 text-sm">
+        <p className="font-medium">Want a quick tour?</p>
+        <p className="mt-1 text-muted-foreground">
+          Open a fictional, isolated workspace without registering.
+        </p>
+        <Link
+          href="/demo"
+          className="mt-2 inline-flex font-medium text-primary underline-offset-4 hover:underline"
+        >
+          Start the sandbox demo
+        </Link>
+      </div>
     </div>
   );
 }

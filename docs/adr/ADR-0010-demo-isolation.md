@@ -42,7 +42,7 @@ retention and sandbox-only integrations.
 
 ## Open questions
 
-- Whether demo runs are pre-computed or processed live (recommended: live for one fixture, cached
-  for the rest, within a hard monthly budget).
-- Retention: 60 minutes vs 24 hours (plan suggests one hour).
-- Whether the demo requires sign-up (recommended: no; anonymous demo session).
+- Live processing vs prepared fixtures: **resolved for Release 1** — all three fixtures are
+  pre-seeded to bound AI cost; live extraction remains a future opt-in.
+- Retention: **resolved** — 60 minutes by default, followed by worker cleanup.
+- Sign-up: **resolved** — anonymous demo session, no registration required.

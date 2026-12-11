@@ -11,6 +11,7 @@ export {
   type AuditLogList,
   type AuditLogQuery,
   type CreateOrganizationInput,
+  type DemoSession,
   type Document,
   type DocumentList,
   type DocumentListQuery,

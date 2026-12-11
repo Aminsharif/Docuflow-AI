@@ -12,6 +12,7 @@ from app.api.v1.routes import (
     approvals,
     audit,
     auth,
+    demo,
     documents,
     executions,
     extractions,
@@ -27,6 +28,7 @@ from app.api.v1.routes import (
 api_router = APIRouter(dependencies=[Depends(require_csrf)])
 api_router.include_router(operations.router)
 api_router.include_router(auth.router)
+api_router.include_router(demo.router)
 api_router.include_router(users.router)
 api_router.include_router(organizations.router)
 api_router.include_router(documents.router)

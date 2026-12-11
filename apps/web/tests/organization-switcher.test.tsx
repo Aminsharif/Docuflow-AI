@@ -12,6 +12,7 @@ const ORGANIZATIONS: Organization[] = [
     slug: "acme-supplies",
     default_currency: "USD",
     role: "owner",
+    is_demo: false,
     created_at: "2026-12-09T00:00:00Z",
   },
   {
@@ -20,6 +21,7 @@ const ORGANIZATIONS: Organization[] = [
     slug: "northwind-logistics",
     default_currency: "EUR",
     role: "admin",
+    is_demo: false,
     created_at: "2026-12-09T00:00:00Z",
   },
 ];

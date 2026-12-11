@@ -12,8 +12,10 @@ from app.db.session import create_engine, create_session_factory
 from app.domain.jobs import EXTRACT_INVOICE_JOB
 from app.jobs.queue import JobQueue
 from app.jobs.registry import JobRegistry
+from app.services.demo import DemoCleanup
 from app.services.outbox import OutboxDispatcher
 from app.services.processing import build_extract_invoice_handler
+from app.storage.factory import create_storage
 
 logger = logging.getLogger("app.workers")
 
@@ -53,6 +55,7 @@ async def run(
     configure_logging(resolved)
     stop = stop_event or asyncio.Event()
     engine = None
+    demo_cleanup: DemoCleanup | None = None
 
     if queue is None:
         engine = create_engine(resolved)
@@ -62,6 +65,11 @@ async def run(
         registry = JobRegistry({EXTRACT_INVOICE_JOB: build_extract_invoice_handler(resolved)})
         queue = JobQueue(session_factory, resolved, registry)
         dispatcher = dispatcher or OutboxDispatcher(session_factory, resolved)
+        demo_cleanup = DemoCleanup(
+            session_factory,
+            resolved,
+            create_storage(resolved),
+        )
 
     logger.info(
         "worker_started",
@@ -73,6 +81,13 @@ async def run(
             loops.append(
                 WorkerLoop(
                     dispatcher,
+                    poll_interval_seconds=resolved.job_poll_interval_seconds,
+                )
+            )
+        if demo_cleanup is not None and resolved.demo_mode:
+            loops.append(
+                WorkerLoop(
+                    demo_cleanup,
                     poll_interval_seconds=resolved.job_poll_interval_seconds,
                 )
             )

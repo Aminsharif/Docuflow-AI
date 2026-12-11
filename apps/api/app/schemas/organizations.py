@@ -51,6 +51,7 @@ class OrganizationResponse(BaseModel):
     slug: str
     default_currency: str
     role: str
+    is_demo: bool = False
     created_at: datetime
 
 
