@@ -43,7 +43,7 @@ or external-action decisions.
 |---|---|---|---|
 | 1 | Cross-tenant data exposure | Organization-scoped dependencies; every org/document query scoped by membership; cross-org resources return `404`; unique org/member constraints; 41-case automated cross-tenant/IDOR matrix | App-level scoping only; no PostgreSQL row-level security. The matrix covers every current route (task 5.3). |
 | 2 | Malicious file upload | Extension + declared MIME + magic-byte checks; 10 MB and 25-page limits; random private keys; PyMuPDF parsing in a worker thread; no public bucket | No malware scanner, parser sandbox or image-dimension limits. Must be closed before arbitrary public demo uploads (5.2/5.4/5.8). |
-| 3 | Prompt injection in documents | Explicit extraction-only system prompts; document text delimited and labelled untrusted; no tools/functions; Pydantic schema validation; AI never approves or triggers actions | Provider/model behavior can still be manipulated; evaluation/red-team coverage is task 5.5. |
+| 3 | Prompt injection in documents | Explicit extraction-only system prompts; document text delimited and labelled untrusted; no tools/functions; Pydantic schema validation; AI never approves or triggers actions; fixtures include prompt-injection text | Provider/model behavior can still be manipulated; no live red-team result yet. Task 5.5 harness is implemented; live evaluation is manual. |
 | 4 | Webhook spoofing/replay | HMAC-SHA256 over version/timestamp/raw body; constant-time verification; ±300 s replay window; stable event IDs; duplicate callback idempotency; authenticated callback route outside CSRF | No separate callback secret/rotation overlap; n8n dedup uses static data and can race. Tasks 4.4/4.5/4.7; rotation remains future work. |
 | 5 | Credential leakage | Secrets only server-side; integration config AES-GCM encrypted; masked API responses; JSON log allowlist; httpx request logging suppressed; `.env` git-ignored | Key rotation/rewrap not implemented; no external secrets manager integration. |
 | 6 | Brute force/abuse | PostgreSQL-backed shared fixed-window limits for login, registration, upload (user + organization quota), process, revalidate, review, integration management, execution retry, callbacks and demo creation; per-demo action quotas; `429` with `Retry-After`; hashed counter keys | Fixed-window boundary bursts and trusted-proxy IP handling remain. |
@@ -221,6 +221,7 @@ Security-relevant automated coverage:
 | Validation/invoice/review authorization | `test_validation_routes.py`, `test_invoice_routes.py`, `test_review_routes.py` |
 | Integrations/executions | `test_integration_routes.py`, `test_execution_history_routes.py` |
 | Webhook failures/replay/approval immutability | `test_outbox_dispatcher.py`, `test_workflow_callbacks.py`, `test_failure_scenarios.py` |
+| AI extraction evaluation harness | `test_evaluation.py`; `evaluation/` fixtures and mock run |
 | n8n signature/dedup logic | `n8n/tests/wf-01-verification.test.mjs` |
 
 Run:
@@ -240,6 +241,7 @@ cd ../.. && npm test && npm run test:n8n
 6. DNS-rebinding/SSRF hardening for integration URLs.
 7. Webhook/integration secret rotation overlap.
 8. No dependency/secret scanning run yet.
+9. No live AI accuracy or red-team result; only mock harness validation exists.
 
 ## Review sign-off
 
@@ -249,6 +251,7 @@ cd ../.. && npm test && npm run test:n8n
 | Route-by-route authorization review | Implementation agent | 2026-12-10 | Complete |
 | Cross-tenant test evidence review | Implementation agent | 2026-12-10 | Complete: 41-case matrix across all current routes |
 | Demo isolation and cleanup review | Implementation agent | 2026-12-11 | Complete: isolated sessions, quotas, blocked actions, simulated automation and cleanup tests |
+| AI evaluation harness review | Implementation agent | 2026-12-11 | Complete: 60 synthetic fixtures, mock CI run and versioned results; no live accuracy claim |
 | Product-owner security acceptance | Pending | — | Required before any public deployment |
 
 This sign-off covers engineering review of the current code only. It does not replace a penetration

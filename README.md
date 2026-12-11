@@ -15,8 +15,8 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 > **Status:** Phase 0 (discovery), Phase 1 (foundation), Phase 2 (document processing) and
 > Phase 3 (validation, review and approval) are complete. Phase 4 (n8n automation) is complete.
 > Phase 5 (security, demo and QA) is in progress: the threat model, route authorization review,
-> shared PostgreSQL rate limiting, the cross-tenant/IDOR matrix and public demo mode are implemented;
-> AI evaluation, dependency scanning, retention and E2E work remain.
+> shared PostgreSQL rate limiting, the cross-tenant/IDOR matrix, public demo mode and the mock AI
+> evaluation harness are implemented; dependency scanning, retention and E2E work remain.
 > The API skeleton (`apps/api`) runs with health/readiness/version endpoints, PostgreSQL
 > models, Alembic migrations, cookie-session authentication with Argon2id and CSRF, and
 > organizations with server-side role-based access. The web app (`apps/web`) provides
@@ -183,6 +183,7 @@ uv run python -m app.workers.runner
 | `make migrate` | Apply Alembic migrations |
 | `make migration m="..."` | Create a new migration |
 | `make openapi` | Export the API schema and regenerate the typed client |
+| `make eval` | Run the deterministic mock extraction evaluation |
 | `make test` | Backend and frontend tests |
 | `make lint` | Ruff + ESLint |
 | `make format` | Ruff format + Prettier |
@@ -228,6 +229,7 @@ not installed.
 | [`docs/n8n/WF-01-INVOICE-APPROVED.md`](docs/n8n/WF-01-INVOICE-APPROVED.md) | Sandbox workflow signature verification and deduplication |
 | [`docs/testing/FAILURE_SCENARIOS.md`](docs/testing/FAILURE_SCENARIOS.md) | Duplicate, replay, retry and dead-letter scenario coverage |
 | [`docs/testing/TENANT_ISOLATION.md`](docs/testing/TENANT_ISOLATION.md) | Cross-tenant and object-level authorization matrix |
+| [`docs/testing/AI_EVALUATION.md`](docs/testing/AI_EVALUATION.md) | Extraction fixture set, metrics, mock/live runs and cost caveats |
 | [`docs/security/SECURITY.md`](docs/security/SECURITY.md) | Threat model, controls and route authorization checklist |
 | [`docs/deployment/LOCAL_DEVELOPMENT.md`](docs/deployment/LOCAL_DEVELOPMENT.md) | Compose and native local workflows |
 | [`docs/testing/CI.md`](docs/testing/CI.md) | GitHub Actions jobs, contract drift and gaps |

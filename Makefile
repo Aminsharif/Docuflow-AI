@@ -16,7 +16,7 @@ API_DIR := apps/api
 WEB_DIR := apps/web
 
 .PHONY: help install dev compose-config down logs migrate-docker check-compose-env \
-        dev-api dev-web dev-worker migrate migration openapi test test-api test-web \
+        dev-api dev-web dev-worker migrate migration openapi eval test test-api test-web \
         lint format typecheck db-up db-down clean
 
 help: ## Show available targets
@@ -69,6 +69,9 @@ openapi: ## Export the OpenAPI schema and regenerate the typed client
 	npm run generate:api
 	npm run typecheck --workspace @docuflow/api-client
 
+eval: ## Run the deterministic mock extraction evaluation
+	cd $(API_DIR) && uv run python -m evaluation.run --provider mock
+
 test: test-api test-web ## Run backend and frontend tests
 
 test-api: ## Run backend tests against docuflow_test
@@ -86,7 +89,7 @@ format: ## Format backend and frontend
 	cd $(WEB_DIR) && npm run format
 
 typecheck: ## Type-check backend and frontend
-	cd $(API_DIR) && uv run mypy app
+	cd $(API_DIR) && uv run mypy app evaluation
 	cd $(WEB_DIR) && npm run typecheck
 
 db-up: check-compose-env ## Start only the Compose database

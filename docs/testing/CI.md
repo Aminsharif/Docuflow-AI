@@ -6,7 +6,7 @@
 
 | Job | What it verifies |
 |---|---|
-| `Backend` | Locked uv install, Ruff format/lint, mypy, Pytest against a PostgreSQL 18 service, and `alembic check` (models match migrations) |
+| `Backend` | Locked uv install, Ruff format/lint, mypy (app + evaluation), Pytest against a PostgreSQL 18 service, mock evaluation harness, and `alembic check` (models match migrations) |
 | `Frontend` | Locked npm install, ESLint, TypeScript, Vitest (web + API client), and the Next.js production build |
 | `API contract` | Re-exports the FastAPI schema, regenerates the typed client, and fails if committed files differ |
 
@@ -49,8 +49,9 @@ cd apps/api
 uv sync --frozen
 uv run ruff format --check .
 uv run ruff check .
-uv run mypy app
+uv run mypy app evaluation
 uv run pytest
+uv run python -m evaluation.run --provider mock --assert-schema-valid-rate 1.0 --assert-field-accuracy 0.95
 DATABASE_URL="$TEST_DATABASE_URL" uv run alembic check
 
 # frontend + client
@@ -70,6 +71,7 @@ git diff --exit-code -- packages/api-client/openapi.json \
 ## Known gaps
 
 - No Playwright/E2E job yet (Phase 5).
+- Live AI/OCR evaluation is manual and not run in CI; CI uses the deterministic mock provider.
 - No dependency vulnerability scanning or secret scanning in CI yet (Phase 5).
 - No Docker image build or Compose smoke test in CI.
 - No deployment job; staging remains a manual, approved step (Phase 6).

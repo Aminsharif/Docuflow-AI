@@ -62,10 +62,18 @@ jobs:
         run: uv run ruff check .
 
       - name: Type-check
-        run: uv run mypy app
+        run: uv run mypy app evaluation
 
       - name: Test
         run: uv run pytest
+
+      - name: Evaluation harness (mock)
+        run: >-
+          uv run python -m evaluation.run
+          --provider mock
+          --assert-schema-valid-rate 1.0
+          --assert-field-accuracy 0.95
+          --output "$RUNNER_TEMP/ai-evaluation-mock.json"
 
       - name: Verify models match migrations
         run: uv run alembic check

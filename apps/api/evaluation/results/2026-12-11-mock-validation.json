@@ -1,0 +1,759 @@
+{
+  "case_count": 60,
+  "cases": [
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-001",
+      "latency_ms": 0.716,
+      "line_item_exact": true,
+      "line_item_field_correct": 5,
+      "line_item_field_total": 5,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-002",
+      "latency_ms": 0.097,
+      "line_item_exact": true,
+      "line_item_field_correct": 10,
+      "line_item_field_total": 10,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-003",
+      "latency_ms": 0.077,
+      "line_item_exact": true,
+      "line_item_field_correct": 15,
+      "line_item_field_total": 15,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-004",
+      "latency_ms": 0.084,
+      "line_item_exact": true,
+      "line_item_field_correct": 20,
+      "line_item_field_total": 20,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-005",
+      "latency_ms": 0.056,
+      "line_item_exact": true,
+      "line_item_field_correct": 5,
+      "line_item_field_total": 5,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-006",
+      "latency_ms": 0.064,
+      "line_item_exact": true,
+      "line_item_field_correct": 10,
+      "line_item_field_total": 10,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-007",
+      "latency_ms": 0.075,
+      "line_item_exact": true,
+      "line_item_field_correct": 15,
+      "line_item_field_total": 15,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-008",
+      "latency_ms": 0.081,
+      "line_item_exact": true,
+      "line_item_field_correct": 20,
+      "line_item_field_total": 20,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-009",
+      "latency_ms": 0.055,
+      "line_item_exact": true,
+      "line_item_field_correct": 5,
+      "line_item_field_total": 5,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-010",
+      "latency_ms": 0.062,
+      "line_item_exact": true,
+      "line_item_field_correct": 10,
+      "line_item_field_total": 10,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-011",
+      "latency_ms": 0.073,
+      "line_item_exact": true,
+      "line_item_field_correct": 15,
+      "line_item_field_total": 15,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-012",
+      "latency_ms": 0.083,
+      "line_item_exact": true,
+      "line_item_field_correct": 20,
+      "line_item_field_total": 20,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-013",
+      "latency_ms": 0.062,
+      "line_item_exact": true,
+      "line_item_field_correct": 5,
+      "line_item_field_total": 5,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-014",
+      "latency_ms": 0.064,
+      "line_item_exact": true,
+      "line_item_field_correct": 10,
+      "line_item_field_total": 10,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-015",
+      "latency_ms": 0.074,
+      "line_item_exact": true,
+      "line_item_field_correct": 15,
+      "line_item_field_total": 15,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-016",
+      "latency_ms": 0.096,
+      "line_item_exact": true,
+      "line_item_field_correct": 20,
+      "line_item_field_total": 20,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 13,
+      "field_total": 14,
+      "id": "case-017",
+      "latency_ms": 0.059,
+      "line_item_exact": true,
+      "line_item_field_correct": 5,
+      "line_item_field_total": 5,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-018",
+      "latency_ms": 0.066,
+      "line_item_exact": true,
+      "line_item_field_correct": 10,
+      "line_item_field_total": 10,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-019",
+      "latency_ms": 0.076,
+      "line_item_exact": false,
+      "line_item_field_correct": 14,
+      "line_item_field_total": 15,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-020",
+      "latency_ms": 0.101,
+      "line_item_exact": true,
+      "line_item_field_correct": 20,
+      "line_item_field_total": 20,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-021",
+      "latency_ms": 0.06,
+      "line_item_exact": true,
+      "line_item_field_correct": 5,
+      "line_item_field_total": 5,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-022",
+      "latency_ms": 0.069,
+      "line_item_exact": true,
+      "line_item_field_correct": 10,
+      "line_item_field_total": 10,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 13,
+      "field_total": 14,
+      "id": "case-023",
+      "latency_ms": 0.097,
+      "line_item_exact": true,
+      "line_item_field_correct": 15,
+      "line_item_field_total": 15,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-024",
+      "latency_ms": 0.088,
+      "line_item_exact": true,
+      "line_item_field_correct": 20,
+      "line_item_field_total": 20,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-025",
+      "latency_ms": 0.063,
+      "line_item_exact": true,
+      "line_item_field_correct": 5,
+      "line_item_field_total": 5,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-026",
+      "latency_ms": 0.071,
+      "line_item_exact": true,
+      "line_item_field_correct": 10,
+      "line_item_field_total": 10,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-027",
+      "latency_ms": 0.08,
+      "line_item_exact": true,
+      "line_item_field_correct": 15,
+      "line_item_field_total": 15,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-028",
+      "latency_ms": 0.089,
+      "line_item_exact": true,
+      "line_item_field_correct": 20,
+      "line_item_field_total": 20,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-029",
+      "latency_ms": 0.062,
+      "line_item_exact": true,
+      "line_item_field_correct": 5,
+      "line_item_field_total": 5,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-030",
+      "latency_ms": 0.07,
+      "line_item_exact": true,
+      "line_item_field_correct": 10,
+      "line_item_field_total": 10,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-031",
+      "latency_ms": 0.082,
+      "line_item_exact": true,
+      "line_item_field_correct": 15,
+      "line_item_field_total": 15,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-032",
+      "latency_ms": 0.091,
+      "line_item_exact": true,
+      "line_item_field_correct": 20,
+      "line_item_field_total": 20,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-033",
+      "latency_ms": 0.061,
+      "line_item_exact": true,
+      "line_item_field_correct": 5,
+      "line_item_field_total": 5,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 13,
+      "field_total": 14,
+      "id": "case-034",
+      "latency_ms": 0.073,
+      "line_item_exact": true,
+      "line_item_field_correct": 10,
+      "line_item_field_total": 10,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-035",
+      "latency_ms": 0.085,
+      "line_item_exact": true,
+      "line_item_field_correct": 15,
+      "line_item_field_total": 15,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-036",
+      "latency_ms": 0.092,
+      "line_item_exact": true,
+      "line_item_field_correct": 20,
+      "line_item_field_total": 20,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-037",
+      "latency_ms": 0.061,
+      "line_item_exact": true,
+      "line_item_field_correct": 5,
+      "line_item_field_total": 5,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-038",
+      "latency_ms": 0.068,
+      "line_item_exact": false,
+      "line_item_field_correct": 9,
+      "line_item_field_total": 10,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-039",
+      "latency_ms": 0.077,
+      "line_item_exact": true,
+      "line_item_field_correct": 15,
+      "line_item_field_total": 15,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-040",
+      "latency_ms": 0.087,
+      "line_item_exact": true,
+      "line_item_field_correct": 20,
+      "line_item_field_total": 20,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-041",
+      "latency_ms": 0.059,
+      "line_item_exact": true,
+      "line_item_field_correct": 5,
+      "line_item_field_total": 5,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-042",
+      "latency_ms": 0.066,
+      "line_item_exact": true,
+      "line_item_field_correct": 10,
+      "line_item_field_total": 10,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-043",
+      "latency_ms": 0.078,
+      "line_item_exact": true,
+      "line_item_field_correct": 15,
+      "line_item_field_total": 15,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-044",
+      "latency_ms": 0.085,
+      "line_item_exact": true,
+      "line_item_field_correct": 20,
+      "line_item_field_total": 20,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-045",
+      "latency_ms": 0.057,
+      "line_item_exact": true,
+      "line_item_field_correct": 5,
+      "line_item_field_total": 5,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 13,
+      "field_total": 14,
+      "id": "case-046",
+      "latency_ms": 0.071,
+      "line_item_exact": true,
+      "line_item_field_correct": 10,
+      "line_item_field_total": 10,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-047",
+      "latency_ms": 0.225,
+      "line_item_exact": true,
+      "line_item_field_correct": 15,
+      "line_item_field_total": 15,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-048",
+      "latency_ms": 0.103,
+      "line_item_exact": true,
+      "line_item_field_correct": 20,
+      "line_item_field_total": 20,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-049",
+      "latency_ms": 0.116,
+      "line_item_exact": true,
+      "line_item_field_correct": 5,
+      "line_item_field_total": 5,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-050",
+      "latency_ms": 0.11,
+      "line_item_exact": true,
+      "line_item_field_correct": 10,
+      "line_item_field_total": 10,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 13,
+      "field_total": 14,
+      "id": "case-051",
+      "latency_ms": 0.13,
+      "line_item_exact": true,
+      "line_item_field_correct": 15,
+      "line_item_field_total": 15,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-052",
+      "latency_ms": 0.158,
+      "line_item_exact": true,
+      "line_item_field_correct": 20,
+      "line_item_field_total": 20,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-053",
+      "latency_ms": 0.09,
+      "line_item_exact": true,
+      "line_item_field_correct": 5,
+      "line_item_field_total": 5,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-054",
+      "latency_ms": 0.076,
+      "line_item_exact": true,
+      "line_item_field_correct": 10,
+      "line_item_field_total": 10,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-055",
+      "latency_ms": 0.074,
+      "line_item_exact": true,
+      "line_item_field_correct": 15,
+      "line_item_field_total": 15,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-056",
+      "latency_ms": 0.109,
+      "line_item_exact": true,
+      "line_item_field_correct": 20,
+      "line_item_field_total": 20,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-057",
+      "latency_ms": 0.069,
+      "line_item_exact": false,
+      "line_item_field_correct": 4,
+      "line_item_field_total": 5,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-058",
+      "latency_ms": 0.062,
+      "line_item_exact": true,
+      "line_item_field_correct": 10,
+      "line_item_field_total": 10,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-059",
+      "latency_ms": 0.07,
+      "line_item_exact": true,
+      "line_item_field_correct": 15,
+      "line_item_field_total": 15,
+      "schema_valid": true
+    },
+    {
+      "error_code": null,
+      "field_correct": 14,
+      "field_total": 14,
+      "id": "case-060",
+      "latency_ms": 0.078,
+      "line_item_exact": true,
+      "line_item_field_correct": 20,
+      "line_item_field_total": 20,
+      "schema_valid": true
+    }
+  ],
+  "fields": {
+    "currency": {
+      "accuracy": 1.0,
+      "correct": 60,
+      "total": 60
+    },
+    "discount_total": {
+      "accuracy": 1.0,
+      "correct": 60,
+      "total": 60
+    },
+    "document_type": {
+      "accuracy": 1.0,
+      "correct": 60,
+      "total": 60
+    },
+    "due_date": {
+      "accuracy": 1.0,
+      "correct": 60,
+      "total": 60
+    },
+    "invoice_date": {
+      "accuracy": 1.0,
+      "correct": 60,
+      "total": 60
+    },
+    "invoice_number": {
+      "accuracy": 0.95,
+      "correct": 57,
+      "total": 60
+    },
+    "payment_terms": {
+      "accuracy": 1.0,
+      "correct": 60,
+      "total": 60
+    },
+    "purchase_order_number": {
+      "accuracy": 1.0,
+      "correct": 60,
+      "total": 60
+    },
+    "subtotal": {
+      "accuracy": 1.0,
+      "correct": 60,
+      "total": 60
+    },
+    "tax_total": {
+      "accuracy": 1.0,
+      "correct": 60,
+      "total": 60
+    },
+    "total": {
+      "accuracy": 0.9667,
+      "correct": 58,
+      "total": 60
+    },
+    "vendor.address": {
+      "accuracy": 1.0,
+      "correct": 60,
+      "total": 60
+    },
+    "vendor.name": {
+      "accuracy": 1.0,
+      "correct": 60,
+      "total": 60
+    },
+    "vendor.tax_id": {
+      "accuracy": 1.0,
+      "correct": 60,
+      "total": 60
+    }
+  },
+  "fixture_version": "1.0",
+  "generated_at": "2026-12-11T00:38:19.030988+00:00",
+  "harness_version": "1.0",
+  "limitations": [
+    "Mock results verify harness mechanics only and are not model accuracy claims.",
+    "Field accuracy treats missing/extra line items as mismatches.",
+    "Cost is estimated from characters and supplied prices, not measured tokens.",
+    "Live mode requires explicit provider credentials and may incur cost."
+  ],
+  "metrics": {
+    "cost_note": "Estimated from character counts at user-supplied token prices; not a provider invoice or measured token count.",
+    "estimated_cost_usd": 0.034646,
+    "field_accuracy": 0.994,
+    "line_item_exact_rate": 0.95,
+    "line_item_field_accuracy": 0.996,
+    "mean_latency_ms": 0.092,
+    "p95_latency_ms": 0.13,
+    "schema_valid_rate": 1.0
+  },
+  "mode": "mock",
+  "model": "synthetic-ground-truth",
+  "provider": "fixture-replay"
+}
