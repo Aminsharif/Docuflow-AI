@@ -36,13 +36,47 @@ class UserResponse(BaseModel):
     created_at: datetime
 
 
+class UserUpdate(BaseModel):
+    display_name: str = Field(min_length=1, max_length=120)
+
+    @field_validator("display_name")
+    @classmethod
+    def _strip_display_name(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Display name must not be blank.")
+        return stripped
+
+
 class CsrfResponse(BaseModel):
     csrf_token: str
 
 
+class VerifyEmailRequest(BaseModel):
+    token: str = Field(min_length=10, max_length=500)
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=10, max_length=500)
+    new_password: str = Field(min_length=12, max_length=128)
+
+
+class MessageResponse(BaseModel):
+    message: str
+
+
 __all__ = [
     "CsrfResponse",
+    "ForgotPasswordRequest",
     "LoginRequest",
+    "MessageResponse",
     "RegisterRequest",
+    "ResetPasswordRequest",
     "UserResponse",
+    "UserUpdate",
+    "VerifyEmailRequest",
 ]

@@ -19,7 +19,12 @@ _API_ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.fixture
 def test_settings() -> Settings:
-    return Settings(app_env="test", database_url=None, log_level="CRITICAL")
+    return Settings(
+        app_env="test",
+        database_url=None,
+        log_level="CRITICAL",
+        email_provider="console",
+    )
 
 
 @pytest.fixture
@@ -61,6 +66,7 @@ _AUTH_DEFAULTS: dict[str, object] = {
     "cookie_secure": False,
     "log_level": "CRITICAL",
     "registration_rate_limit_attempts": 100,
+    "email_provider": "console",
     # Integration tests explicitly enable rate limiting where they exercise it;
     # this avoids cross-test shared counters for unrelated request flows.
     "rate_limit_enabled": False,

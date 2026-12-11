@@ -1,0 +1,82 @@
+{
+  "name": "WF-04 Demo cleanup - sandbox",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "0a1b2c3d-0401-4000-8000-000000000401",
+      "name": "Hourly schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.DOCUFLOW_MAINTENANCE_URL }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Maintenance-Token",
+              "value": "={{ $env.DOCUFLOW_MAINTENANCE_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": false,
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "0a1b2c3d-0402-4000-8000-000000000402",
+      "name": "Expire demo sessions",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -160,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Hourly schedule": {
+      "main": [
+        [
+          {
+            "node": "Expire demo sessions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "8d6c2f4a-0000-4000-8000-000000000004",
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "docuflow-sandbox-instance"
+  },
+  "tags": []
+}

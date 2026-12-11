@@ -20,7 +20,7 @@
     "typecheck:e2e": "tsc --noEmit -p tsconfig.e2e.json",
     "format": "npm run format --workspaces --if-present",
     "generate:api": "npm run generate --workspace @docuflow/api-client",
-    "test:n8n": "node --test n8n/tests/wf-01-verification.test.mjs"
+    "test:n8n": "node --test \"n8n/tests/*.test.mjs\""
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0"

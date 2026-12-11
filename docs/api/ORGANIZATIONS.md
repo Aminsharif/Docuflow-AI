@@ -17,6 +17,12 @@ All paths are under `/api/v1`. Unsafe methods require the CSRF header described 
 | GET | `/organizations/{id}` | `organization.read` | Organization detail |
 | PATCH | `/organizations/{id}` | `organization.manage` | Update name / default currency |
 | GET | `/organizations/{id}/members` | `members.read` | Member list |
+| PATCH | `/organizations/{id}/members/{user_id}` | `members.manage` | Change a non-owner role |
+| DELETE | `/organizations/{id}/members/{user_id}` | `members.manage` | Remove a member |
+| GET | `/organizations/{id}/invitations` | `members.manage` | Pending invitations |
+| POST | `/organizations/{id}/invitations` | `members.manage` | Email a single-use invitation |
+| DELETE | `/organizations/{id}/invitations/{invitation_id}` | `members.manage` | Revoke a pending invitation |
+| POST | `/invitations/accept` | Authenticated + CSRF | Accept an invitation for the signed-in email |
 | POST | `/organizations/{id}/switch` | `organization.read` | Set the active-organization cookie |
 
 Pagination: `limit` (1–100, default 20) and `offset` (≥ 0). Responses include `items`,
@@ -91,7 +97,7 @@ missing, malformed or points to an organization the user cannot access.
 
 ## Not implemented yet
 
-- Invitation creation/acceptance and email delivery (Phase 1.5 follow-up / later).
-- Changing a member's role or removing members through the API (currently database-only).
 - Ownership transfer, organization deletion, custom roles.
-- Audit-log entries for membership changes (Phase 3).
+- Audit-log entries for membership changes (Phase 3 follow-up).
+- Member invitations are limited to existing-account acceptance; invitees create or sign in
+  with the invited email before accepting.

@@ -12,11 +12,13 @@ from app.api.v1.routes import (
     approvals,
     audit,
     auth,
+    dashboard,
     demo,
     documents,
     executions,
     extractions,
     integrations,
+    invitations,
     invoices,
     operations,
     organizations,
@@ -31,6 +33,8 @@ api_router.include_router(auth.router)
 api_router.include_router(demo.router)
 api_router.include_router(users.router)
 api_router.include_router(organizations.router)
+api_router.include_router(invitations.router)
+api_router.include_router(dashboard.router)
 api_router.include_router(documents.router)
 api_router.include_router(validations.router)
 api_router.include_router(invoices.router)

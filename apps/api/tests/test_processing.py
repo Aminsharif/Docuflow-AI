@@ -19,7 +19,16 @@ from app.extraction.ocr import OCRResult
 from app.extraction.schemas import InvoiceExtractionV1
 from app.jobs.queue import JobQueue, PermanentJobError
 from app.jobs.registry import JobRegistry
-from app.models import Document, ExtractionRun, Invoice, Job, Organization, User, ValidationResult
+from app.models import (
+    Document,
+    ExtractionRun,
+    Invoice,
+    Job,
+    Organization,
+    OutboxEvent,
+    User,
+    ValidationResult,
+)
 from app.services.processing import DocumentProcessingService, build_extract_invoice_handler
 from app.storage.local import LocalFilesystemStorage
 
@@ -102,6 +111,13 @@ class MismatchProvider(FakeProvider):
         self.calls += 1
         self.seen_text = text
         return _extraction().model_copy(update={"total": Decimal("12.00")})
+
+
+class PermanentFailProvider(FakeProvider):
+    async def extract(self, text: str, *, page_count: int) -> InvoiceExtractionV1:
+        raise ProviderError(
+            "provider_not_configured", "Provider is not configured.", retryable=False
+        )
 
 
 async def _make_document(
@@ -288,6 +304,51 @@ async def test_retryable_failure_marks_document_failed_then_can_retry(
         )
         == 1
     )
+
+
+async def test_permanent_failure_emits_processing_failed_event(
+    db_session: AsyncSession,
+    tmp_path: Path,
+) -> None:
+    storage = LocalFilesystemStorage(tmp_path / "storage")
+    document = await _make_document(db_session, storage)
+
+    with pytest.raises(PermanentJobError):
+        await _service(
+            db_session,
+            storage,
+            provider=PermanentFailProvider(),
+        ).process(document.id)
+
+    event = await db_session.scalar(
+        select(OutboxEvent).where(
+            OutboxEvent.aggregate_id == document.id,
+            OutboxEvent.event_type == "document.processing_failed",
+        )
+    )
+    assert event is not None
+    assert event.payload_json["document_id"] == str(document.id)
+    assert event.payload_json["error_code"] == "provider_not_configured"
+
+
+async def test_retryable_failure_does_not_emit_event(
+    db_session: AsyncSession,
+    tmp_path: Path,
+) -> None:
+    storage = LocalFilesystemStorage(tmp_path / "storage")
+    document = await _make_document(db_session, storage)
+
+    with pytest.raises(ProviderError):
+        await _service(
+            db_session,
+            storage,
+            provider=FakeProvider(failures=1),
+        ).process(document.id)
+
+    count = await db_session.scalar(
+        select(func.count()).select_from(OutboxEvent).where(OutboxEvent.aggregate_id == document.id)
+    )
+    assert count == 0
 
 
 async def test_permanent_failure_is_not_retryable(

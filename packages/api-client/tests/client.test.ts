@@ -122,6 +122,47 @@ describe("createApiClient", () => {
     expect(calls[1]?.init?.method).toBe("DELETE");
   });
 
+  it("uploads a document as multipart form data", async () => {
+    document.cookie = `${CSRF_COOKIE}=csrf-token-123; path=/`;
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const documentBody = {
+      id: "99999999-9999-9999-9999-999999999999",
+      organization_id: "44444444-4444-4444-4444-444444444444",
+      filename: "invoice.pdf",
+      mime_type: "application/pdf",
+      size_bytes: 1024,
+      checksum: "a".repeat(64),
+      page_count: 1,
+      status: "queued",
+      version: 1,
+      created_at: "2026-12-11T00:00:00Z",
+    };
+    const fetchImpl = fetchMock(async (input, init) => {
+      const url = String(input);
+      calls.push({ url, init });
+      if (url.endsWith("/auth/csrf")) {
+        return jsonResponse({ csrf_token: "csrf-token-123" });
+      }
+      return jsonResponse(documentBody, 201);
+    });
+    const api = createApiClient({ fetchImpl });
+    const file = new File(["invoice"], "invoice.pdf", {
+      type: "application/pdf",
+    });
+
+    await expect(api.documents.upload("org-1", file)).resolves.toEqual(
+      documentBody,
+    );
+
+    expect(calls[1]?.url).toBe("/api/v1/organizations/org-1/documents");
+    expect(calls[1]?.init?.method).toBe("POST");
+    expect(calls[1]?.init?.body).toBeInstanceOf(FormData);
+    const form = calls[1]?.init?.body as FormData;
+    expect((form.get("file") as File).name).toBe("invoice.pdf");
+    const headers = calls[1]?.init?.headers as Record<string, string>;
+    expect(headers["Content-Type"]).toBeUndefined();
+  });
+
   it("maps an error envelope to ApiError", async () => {
     document.cookie = `${CSRF_COOKIE}=csrf-token-123; path=/`;
     const fetchImpl = fetchMock(async (input) => {

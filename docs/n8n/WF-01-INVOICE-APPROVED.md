@@ -35,6 +35,9 @@ Checks:
 4. JSON parses only after the signature passes.
 5. `event_id` is present and `event_type` is approved/rejected.
 
+During secret rotation, set `DOCUFLOW_WEBHOOK_PREVIOUS_SECRET` to the old secret so in-flight
+events signed before the rotation remain valid. Remove it after the overlap window.
+
 The Webhook node must keep **Raw Body** enabled. Re-serialising parsed JSON would change bytes and
 invalidate the signature.
 
@@ -117,5 +120,4 @@ No live n8n instance is required for these tests.
 
 - Distributed replay protection (database/Redis).
 - Real demo spreadsheet integration; the callback is the sandbox result.
-- Secret rotation overlap handling.
 - Workflow export automation from n8n into this repository.

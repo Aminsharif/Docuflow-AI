@@ -485,8 +485,8 @@ async def test_cross_tenant_lists_only_show_own_records(tenants: TenantState) ->
     assert [item["document_id"] for item in approvals.json()["items"]] == [tenants.document_b]
 
     assert audit.status_code == 200
-    assert audit.json()["total"] == 1
-    assert [item["resource_id"] for item in audit.json()["items"]] == [tenants.document_b]
+    assert audit.json()["total"] == 2
+    assert {item["resource_id"] for item in audit.json()["items"]} == {tenants.document_b}
 
     assert integrations.status_code == 200
     assert [item["id"] for item in integrations.json()["items"]] == [tenants.integration_b]

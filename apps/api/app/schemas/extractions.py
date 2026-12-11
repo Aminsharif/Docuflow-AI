@@ -23,3 +23,6 @@ class ExtractionRunResponse(BaseModel):
 
 class ExtractionRunListResponse(BaseModel):
     items: list[ExtractionRunResponse]
+    total: int = 0
+    limit: int = 20
+    offset: int = 0

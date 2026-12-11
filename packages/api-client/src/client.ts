@@ -6,6 +6,10 @@ export type User = Schemas["UserResponse"];
 export type LoginInput = Schemas["LoginRequest"];
 export type RegisterInput = Schemas["RegisterRequest"];
 export type Member = Schemas["MemberResponse"];
+export type MemberList = Schemas["MemberListResponse"];
+export type Invitation = Schemas["InvitationResponse"];
+export type InvitationList = Schemas["InvitationListResponse"];
+export type InvitationCreateInput = Schemas["InvitationCreate"];
 export type Document = Schemas["DocumentResponse"];
 export type DocumentList = Schemas["DocumentListResponse"];
 export type DownloadUrl = Schemas["DownloadUrlResponse"];
@@ -27,6 +31,7 @@ export type IntegrationUpdateInput = Schemas["IntegrationUpdate"];
 export type WorkflowExecution = Schemas["WorkflowExecutionResponse"];
 export type WorkflowExecutionList = Schemas["WorkflowExecutionListResponse"];
 export type DemoSession = Schemas["DemoSessionResponse"];
+export type Dashboard = Schemas["DashboardResponse"];
 
 export type OrganizationRole = "owner" | "admin" | "reviewer" | "approver" | "viewer";
 
@@ -99,6 +104,9 @@ export interface DocumentListQuery {
   limit?: number;
   offset?: number;
   status?: string;
+  q?: string;
+  date_from?: string;
+  date_to?: string;
 }
 
 export interface ApprovalListQuery {
@@ -138,22 +146,60 @@ export interface ApiClient {
     register: (input: RegisterInput) => Promise<User>;
     logout: () => Promise<void>;
     logoutAll: () => Promise<void>;
+    updateMe: (displayName: string) => Promise<User>;
+    forgotPassword: (email: string) => Promise<{ message: string }>;
+    resetPassword: (token: string, newPassword: string) => Promise<void>;
+    verifyEmail: (token: string) => Promise<User>;
+    resendVerification: () => Promise<{ message: string }>;
   };
   organizations: {
     list: () => Promise<OrganizationList>;
     current: () => Promise<Organization>;
     create: (input: CreateOrganizationInput) => Promise<Organization>;
     switch: (organizationId: string) => Promise<Organization>;
+    update: (
+      organizationId: string,
+      input: { name?: string; default_currency?: string },
+    ) => Promise<Organization>;
+    members: (
+      organizationId: string,
+      query?: { limit?: number; offset?: number },
+    ) => Promise<MemberList>;
+    updateMemberRole: (
+      organizationId: string,
+      userId: string,
+      role: string,
+    ) => Promise<Member>;
+    removeMember: (organizationId: string, userId: string) => Promise<void>;
+  };
+  invitations: {
+    list: (organizationId: string) => Promise<InvitationList>;
+    create: (
+      organizationId: string,
+      input: InvitationCreateInput,
+    ) => Promise<Invitation>;
+    revoke: (organizationId: string, invitationId: string) => Promise<void>;
+    accept: (
+      token: string,
+    ) => Promise<{ organization_id: string; organization_name: string; role: string }>;
   };
   demo: {
     start: () => Promise<DemoSession>;
     current: () => Promise<DemoSession>;
+  };
+  dashboard: {
+    get: (organizationId: string, days?: number) => Promise<Dashboard>;
   };
   documents: {
     list: (
       organizationId: string,
       query?: DocumentListQuery,
     ) => Promise<DocumentList>;
+    upload: (
+      organizationId: string,
+      file: File,
+      options?: { idempotencyKey?: string; allowDuplicate?: boolean },
+    ) => Promise<Document>;
     get: (documentId: string) => Promise<Document>;
     delete: (documentId: string) => Promise<void>;
     process: (documentId: string) => Promise<Document>;
@@ -286,7 +332,9 @@ export function createApiClient(config: ApiClientConfig = {}): ApiClient {
       ...options.headers,
     };
 
-    if (options.body !== undefined && !headers["Content-Type"]) {
+    const isFormData =
+      typeof FormData !== "undefined" && options.body instanceof FormData;
+    if (options.body !== undefined && !isFormData && !headers["Content-Type"]) {
       headers["Content-Type"] = "application/json";
     }
     if (UNSAFE_METHODS.has(method)) {
@@ -308,7 +356,12 @@ export function createApiClient(config: ApiClientConfig = {}): ApiClient {
         method,
         credentials: "same-origin",
         headers,
-        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        body:
+          options.body === undefined
+            ? undefined
+            : isFormData
+              ? (options.body as FormData)
+              : JSON.stringify(options.body),
         cache: "no-store",
       });
     } catch {
@@ -344,6 +397,30 @@ export function createApiClient(config: ApiClientConfig = {}): ApiClient {
       register: (input) => request<User>("/auth/register", { method: "POST", body: input }),
       logout: () => request<void>("/auth/logout", { method: "POST" }),
       logoutAll: () => request<void>("/auth/logout-all", { method: "POST" }),
+      updateMe: (displayName) =>
+        request<User>("/users/me", {
+          method: "PATCH",
+          body: { display_name: displayName },
+        }),
+      forgotPassword: (email) =>
+        request<{ message: string }>("/auth/forgot-password", {
+          method: "POST",
+          body: { email },
+        }),
+      resetPassword: (token, newPassword) =>
+        request<void>("/auth/reset-password", {
+          method: "POST",
+          body: { token, new_password: newPassword },
+        }),
+      verifyEmail: (token) =>
+        request<User>("/auth/verify-email", {
+          method: "POST",
+          body: { token },
+        }),
+      resendVerification: () =>
+        request<{ message: string }>("/auth/verify-email/resend", {
+          method: "POST",
+        }),
     },
     organizations: {
       list: () => request<OrganizationList>("/organizations"),
@@ -355,10 +432,64 @@ export function createApiClient(config: ApiClientConfig = {}): ApiClient {
           `/organizations/${encodeURIComponent(organizationId)}/switch`,
           { method: "POST" },
         ),
+      update: (organizationId, input) =>
+        request<Organization>(
+          `/organizations/${encodeURIComponent(organizationId)}`,
+          { method: "PATCH", body: input },
+        ),
+      members: (organizationId, query) =>
+        request<MemberList>(
+          `/organizations/${encodeURIComponent(organizationId)}/members`,
+          {
+            query: {
+              limit: query?.limit,
+              offset: query?.offset,
+            },
+          },
+        ),
+      updateMemberRole: (organizationId, userId, role) =>
+        request<Member>(
+          `/organizations/${encodeURIComponent(organizationId)}/members/${encodeURIComponent(userId)}`,
+          { method: "PATCH", body: { role } },
+        ),
+      removeMember: (organizationId, userId) =>
+        request<void>(
+          `/organizations/${encodeURIComponent(organizationId)}/members/${encodeURIComponent(userId)}`,
+          { method: "DELETE" },
+        ),
+    },
+    invitations: {
+      list: (organizationId) =>
+        request<InvitationList>(
+          `/organizations/${encodeURIComponent(organizationId)}/invitations`,
+        ),
+      create: (organizationId, input) =>
+        request<Invitation>(
+          `/organizations/${encodeURIComponent(organizationId)}/invitations`,
+          { method: "POST", body: input },
+        ),
+      revoke: (organizationId, invitationId) =>
+        request<void>(
+          `/organizations/${encodeURIComponent(organizationId)}/invitations/${encodeURIComponent(invitationId)}`,
+          { method: "DELETE" },
+        ),
+      accept: (token) =>
+        request<{
+          organization_id: string;
+          organization_name: string;
+          role: string;
+        }>("/invitations/accept", { method: "POST", body: { token } }),
     },
     demo: {
       start: () => request<DemoSession>("/demo/sessions", { method: "POST" }),
       current: () => request<DemoSession>("/demo/session"),
+    },
+    dashboard: {
+      get: (organizationId, days = 30) =>
+        request<Dashboard>(
+          `/organizations/${encodeURIComponent(organizationId)}/dashboard`,
+          { query: { days } },
+        ),
     },
     documents: {
       list: (organizationId, query) =>
@@ -369,9 +500,27 @@ export function createApiClient(config: ApiClientConfig = {}): ApiClient {
               limit: query?.limit,
               offset: query?.offset,
               status: query?.status,
+              q: query?.q,
+              date_from: query?.date_from,
+              date_to: query?.date_to,
             },
           },
         ),
+      upload: (organizationId, file, options) => {
+        const form = new FormData();
+        form.append("file", file);
+        return request<Document>(
+          `/organizations/${encodeURIComponent(organizationId)}/documents`,
+          {
+            method: "POST",
+            body: form,
+            query: { allow_duplicate: options?.allowDuplicate },
+            headers: options?.idempotencyKey
+              ? { "Idempotency-Key": options.idempotencyKey }
+              : undefined,
+          },
+        );
+      },
       get: (documentId) =>
         request<Document>(`/documents/${encodeURIComponent(documentId)}`),
       delete: (documentId) =>

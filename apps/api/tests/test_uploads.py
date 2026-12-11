@@ -11,7 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 from tests.document_helpers import create_org, make_pdf, upload_invoice
-from tests.helpers import client_for, execute, register, scalar
+from tests.helpers import client_for, execute, register, request_with_csrf, scalar
 
 from app.services.file_validation import detect_mime_type
 
@@ -31,9 +31,9 @@ async def clean_document_tables(
         async with engine.begin() as connection:
             await connection.execute(
                 text(
-                    "TRUNCATE TABLE rate_limit_counters, documents, jobs, "
-                    "invitations, organization_members, sessions, users, organizations "
-                    "RESTART IDENTITY CASCADE"
+                    "TRUNCATE TABLE rate_limit_counters, audit_logs, idempotency_keys, "
+                    "documents, jobs, invitations, organization_members, sessions, "
+                    "users, organizations RESTART IDENTITY CASCADE"
                 )
             )
     finally:
@@ -66,6 +66,95 @@ def test_detect_mime_type_signatures() -> None:
     assert detect_mime_type(b"\xff\xd8\xff\xe0") == "image/jpeg"
     assert detect_mime_type(PNG_BYTES) == "image/png"
     assert detect_mime_type(b"not a document") is None
+
+
+async def test_upload_idempotency_duplicate_checksum_and_audit(
+    storage_client: tuple[AsyncClient, FastAPI],
+    test_database_url: str,
+) -> None:
+    client, _ = storage_client
+    organization_id = await _create_org(client)
+    pdf = make_pdf(1)
+
+    first = await upload_invoice(
+        client,
+        organization_id,
+        data=pdf,
+    )
+    assert first.status_code == 201
+    audit_count = await scalar(
+        test_database_url,
+        "select count(*) from audit_logs where action = 'document.uploaded'",
+    )
+    assert int(audit_count) == 1
+
+    duplicate = await upload_invoice(client, organization_id, data=pdf)
+    assert duplicate.status_code == 409
+    assert duplicate.json()["error"]["code"] == "duplicate_document"
+    assert duplicate.json()["error"]["details"]["document_id"] == first.json()["id"]
+
+    allowed = await request_with_csrf(
+        client,
+        "POST",
+        f"/api/v1/organizations/{organization_id}/documents",
+        params={"allow_duplicate": "true"},
+        files={"file": ("copy.pdf", pdf, "application/pdf")},
+    )
+    assert allowed.status_code == 201
+
+    keyed_first = await request_with_csrf(
+        client,
+        "POST",
+        f"/api/v1/organizations/{organization_id}/documents",
+        headers={"Idempotency-Key": "upload-key-1"},
+        files={"file": ("keyed.pdf", make_pdf(2), "application/pdf")},
+    )
+    assert keyed_first.status_code == 201
+    keyed_second = await request_with_csrf(
+        client,
+        "POST",
+        f"/api/v1/organizations/{organization_id}/documents",
+        headers={"Idempotency-Key": "upload-key-1"},
+        files={"file": ("keyed.pdf", make_pdf(2), "application/pdf")},
+    )
+    assert keyed_second.status_code == 201
+    assert keyed_second.json()["id"] == keyed_first.json()["id"]
+    document_count = await scalar(
+        test_database_url,
+        "select count(*) from documents where organization_id = :organization_id",
+        organization_id=uuid.UUID(organization_id),
+    )
+    assert int(document_count) == 3
+
+
+async def test_extraction_run_detail_is_document_scoped(
+    storage_client: tuple[AsyncClient, FastAPI],
+    test_database_url: str,
+) -> None:
+    client, _ = storage_client
+    organization_id = await _create_org(client)
+    uploaded = await upload_invoice(client, organization_id)
+    assert uploaded.status_code == 201
+    document_id = uploaded.json()["id"]
+    run_id = uuid.uuid4()
+    await execute(
+        test_database_url,
+        """
+        insert into extraction_runs (
+            id, document_id, provider, model, schema_version, status, page_count
+        )
+        values (:id, :document_id, 'mock', 'mock-model', '1.0', 'succeeded', 1)
+        """,
+        id=run_id,
+        document_id=uuid.UUID(document_id),
+    )
+
+    detail = await client.get(f"/api/v1/documents/{document_id}/extractions/{run_id}")
+    assert detail.status_code == 200
+    assert detail.json()["id"] == str(run_id)
+
+    missing = await client.get(f"/api/v1/documents/{document_id}/extractions/{uuid.uuid4()}")
+    assert missing.status_code == 404
 
 
 async def test_upload_stores_private_object_and_document(

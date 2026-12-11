@@ -20,6 +20,7 @@ const verifyNode = workflow.nodes.find(
 );
 const markNode = workflow.nodes.find((node) => node.name === "Mark processed");
 const SECRET = "workflow-test-secret";
+const PREVIOUS_SECRET = "workflow-test-previous-secret";
 
 function envelope(overrides = {}) {
   return {
@@ -115,6 +116,17 @@ test("accepts a valid signed event and builds a signed sandbox callback", async 
     .update(result.json.callback_body)
     .digest("hex");
   assert.equal(result.json.callback_signature, expected);
+});
+
+test("accepts an event signed with the previous secret during rotation", async () => {
+  const [result] = await runVerify(signedRequest(envelope(), { secret: PREVIOUS_SECRET }), {
+    env: {
+      DOCUFLOW_WEBHOOK_SECRET: SECRET,
+      DOCUFLOW_WEBHOOK_PREVIOUS_SECRET: PREVIOUS_SECRET,
+    },
+  });
+
+  assert.equal(result.json.process, true);
 });
 
 test("rejects an invalid signature", async () => {

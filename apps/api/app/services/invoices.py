@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.domain.documents import DocumentStatus
-from app.models import Document, FieldChange, Invoice, InvoiceItem, User
+from app.models import AuditLog, Document, FieldChange, Invoice, InvoiceItem, User
 from app.schemas.invoices import InvoiceItemUpdate, InvoiceUpdate
 from app.services.validation import ValidationService
 from app.validation import format_decimal
@@ -60,6 +60,7 @@ class InvoiceService:
         *,
         actor: User,
         patch: InvoiceUpdate,
+        request_id: str | None = None,
     ) -> InvoiceBundle:
         document = await self._db.scalar(
             select(Document)
@@ -159,6 +160,21 @@ class InvoiceService:
 
         invoice.version += 1
         self._db.add_all(changes)
+        self._db.add(
+            AuditLog(
+                organization_id=invoice.organization_id,
+                actor_type="user",
+                actor_id=actor.id,
+                action="document.edited",
+                resource_type="document",
+                resource_id=document_id,
+                metadata_json={
+                    "fields": sorted({change.field_path for change in changes}),
+                    "reason": reason,
+                },
+                request_id=request_id,
+            )
+        )
         try:
             await self._db.flush()
             await self._validation.store_for_invoice(invoice, commit=False)

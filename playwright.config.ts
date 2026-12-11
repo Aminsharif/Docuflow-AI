@@ -64,6 +64,7 @@ const apiEnv: Record<string, string> = {
   OPENAI_API_KEY: "e2e-stub",
   OPENAI_MODEL: "e2e-stub",
   OPENAI_BASE_URL: "http://127.0.0.1:9100/v1",
+  EMAIL_PROVIDER: "console",
   E2E_API_PORT: "8100",
   E2E_MOCK_PORT: "9100",
 };

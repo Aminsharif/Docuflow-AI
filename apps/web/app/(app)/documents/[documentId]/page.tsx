@@ -1,8 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { ArrowLeft, ExternalLink, FileText, RefreshCw } from "lucide-react";
+import { useParams, useRouter } from "next/navigation";
+import {
+  ArrowLeft,
+  ExternalLink,
+  FileText,
+  RefreshCw,
+  Trash2,
+} from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { DocumentActions } from "@/components/documents/document-actions";
@@ -55,6 +61,7 @@ function formatDate(value: string): string {
 
 export default function DocumentDetailPage() {
   const params = useParams<{ documentId: string }>();
+  const router = useRouter();
   const documentId = params.documentId;
   const { current } = useOrganizations();
 
@@ -181,6 +188,25 @@ export default function DocumentDetailPage() {
     }
   }
 
+  async function handleDelete() {
+    if (
+      !window.confirm(
+        "Delete this document, its extracted data and stored file? This cannot be undone.",
+      )
+    ) {
+      return;
+    }
+    setActionBusy(true);
+    setActionError(null);
+    try {
+      await documentsApi.delete(documentId);
+      router.replace("/documents");
+    } catch (caught) {
+      setActionError(getErrorMessage(caught));
+      setActionBusy(false);
+    }
+  }
+
   if (loading) {
     return (
       <div className="flex items-center gap-3 text-sm text-muted-foreground">
@@ -239,9 +265,20 @@ export default function DocumentDetailPage() {
               {formatDate(document.created_at)}
             </p>
           </div>
-          <Button variant="outline" onClick={() => void load()}>
-            <RefreshCw aria-hidden="true" /> Refresh
-          </Button>
+          <div className="flex gap-2">
+            {role === "owner" || role === "admin" ? (
+              <Button
+                variant="destructive"
+                onClick={() => void handleDelete()}
+                disabled={actionBusy || current?.is_demo}
+              >
+                <Trash2 aria-hidden="true" /> Delete
+              </Button>
+            ) : null}
+            <Button variant="outline" onClick={() => void load()}>
+              <RefreshCw aria-hidden="true" /> Refresh
+            </Button>
+          </div>
         </div>
       </div>
 

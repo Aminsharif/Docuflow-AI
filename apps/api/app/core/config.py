@@ -60,6 +60,21 @@ class Settings(BaseSettings):
     login_rate_limit_window_seconds: int = Field(default=300, gt=0)
     registration_rate_limit_attempts: int = Field(default=5, gt=0)
     registration_rate_limit_window_seconds: int = Field(default=3600, gt=0)
+    email_verification_ttl_minutes: int = Field(default=1440, gt=0, le=10080)
+    password_reset_ttl_minutes: int = Field(default=60, gt=0, le=1440)
+    invitation_ttl_hours: int = Field(default=168, gt=0, le=720)
+    password_reset_rate_limit_attempts: int = Field(default=5, gt=0)
+    password_reset_rate_limit_window_seconds: int = Field(default=3600, gt=0)
+    email_provider: Literal["console", "smtp"] = "console"
+    email_from: str | None = None
+    email_reply_to: str | None = None
+    email_api_key: str | None = None
+    smtp_host: str | None = None
+    smtp_port: int = Field(default=587, gt=0, le=65535)
+    smtp_secure: bool = False
+    smtp_user: str | None = None
+    smtp_password: str | None = None
+    smtp_from: str | None = None
     upload_rate_limit_attempts: int = Field(default=30, gt=0)
     upload_rate_limit_window_seconds: int = Field(default=300, gt=0)
     upload_org_quota_per_hour: int = Field(default=100, gt=0, le=10_000)
@@ -100,6 +115,7 @@ class Settings(BaseSettings):
     demo_session_rate_limit_attempts: int = Field(default=5, gt=0)
     demo_session_rate_limit_window_seconds: int = Field(default=3600, gt=0)
     demo_cleanup_interval_seconds: int = Field(default=300, gt=0)
+    maintenance_token: str | None = None
 
     document_retention_days: int = Field(default=0, ge=0, le=3650)
     retention_cleanup_interval_seconds: int = Field(default=3600, gt=0)
@@ -142,6 +158,18 @@ class Settings(BaseSettings):
             ]
             if missing:
                 raise ValueError(f"R2 storage requires: {', '.join(missing)}.")
+
+        if self.email_provider == "smtp":
+            missing = [
+                name
+                for name, value in {
+                    "SMTP_HOST": self.smtp_host,
+                    "SMTP_FROM or EMAIL_FROM": self.smtp_from or self.email_from,
+                }.items()
+                if not value
+            ]
+            if missing:
+                raise ValueError(f"SMTP email requires: {', '.join(missing)}.")
 
         return self
 

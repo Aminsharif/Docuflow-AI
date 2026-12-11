@@ -1,6 +1,7 @@
 """Document list, detail and download tests."""
 
 import uuid
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from fastapi import FastAPI
@@ -113,6 +114,39 @@ async def test_list_pagination_and_status_filter(
         params={"status": "not-a-status"},
     )
     assert invalid.status_code == 422
+
+
+async def test_list_search_and_date_filters(
+    storage_client: tuple[AsyncClient, FastAPI],
+) -> None:
+    client, _ = storage_client
+    organization_id = await create_org(client)
+    await upload_invoice(client, organization_id, filename="acme-invoice.pdf")
+    await upload_invoice(client, organization_id, filename="other.pdf")
+
+    search = await client.get(
+        f"/api/v1/organizations/{organization_id}/documents",
+        params={"q": "acme"},
+    )
+    assert search.status_code == 200
+    assert search.json()["total"] == 1
+    assert search.json()["items"][0]["filename"] == "acme-invoice.pdf"
+
+    tomorrow = (datetime.now(UTC).date() + timedelta(days=1)).isoformat()
+    today = datetime.now(UTC).date().isoformat()
+    dated = await client.get(
+        f"/api/v1/organizations/{organization_id}/documents",
+        params={"date_from": today, "date_to": tomorrow},
+    )
+    assert dated.status_code == 200
+    assert dated.json()["total"] == 2
+
+    old = await client.get(
+        f"/api/v1/organizations/{organization_id}/documents",
+        params={"date_to": (date.today() - timedelta(days=1)).isoformat()},
+    )
+    assert old.status_code == 200
+    assert old.json()["total"] == 0
 
 
 async def test_cross_organization_document_access_is_hidden(

@@ -6,6 +6,7 @@ from fastapi import APIRouter, Request
 
 from app.api.deps import DbSession, DocumentEdit, DocumentRead
 from app.core.config import Settings
+from app.core.context import get_request_id
 from app.core.errors import AppError
 from app.schemas.invoices import InvoiceResponse, InvoiceUpdate, invoice_payload
 from app.services.invoices import InvoiceBundle, InvoiceService
@@ -56,5 +57,6 @@ async def update_invoice(
         context.document.id,
         actor=context.user,
         patch=payload,
+        request_id=get_request_id(),
     )
     return _response(bundle)

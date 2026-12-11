@@ -40,9 +40,9 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Documents", href: "/documents", icon: FileText },
   { label: "Approvals", href: "/approvals", icon: CheckSquare },
-  { label: "Automation", icon: Workflow, soon: true },
+  { label: "Automation", href: "/automation", icon: Workflow },
   { label: "Activity", href: "/activity", icon: Activity },
-  { label: "Settings", icon: Settings, soon: true },
+  { label: "Settings", href: "/settings", icon: Settings },
 ];
 
 function NavLinks({
@@ -271,8 +271,8 @@ function AppShellLayout({ children }: { children: ReactNode }) {
             Review workflow
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Upload, extraction, validation and approval are available. Automation
-            arrives in a later phase.
+            Upload, extraction, validation, approval and signed automation are
+            available.
           </p>
         </div>
       </aside>

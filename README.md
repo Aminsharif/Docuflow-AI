@@ -15,15 +15,18 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 > **Status:** Phase 0 (discovery), Phase 1 (foundation), Phase 2 (document processing) and
 > Phase 3 (validation, review and approval) are complete. Phase 4 (n8n automation) is complete.
 > Phase 5 planned security, demo and QA tasks are complete. Phase 6 (staging/operations) has not
-> started and requires explicit approval for host, DNS, TLS and credentials. Settings and
-> automation/execution UI remain unplanned gaps.
+> started and requires explicit approval for host, DNS, TLS and credentials. Remaining Phase 1–5
+> gaps are tracked in `docs/RECOVERY_PLAN.md` (approval assignment/history, usage metering,
+> accessibility coverage, live AI verification and a soft-delete decision).
 > The API skeleton (`apps/api`) runs with health/readiness/version endpoints, PostgreSQL
 > models, Alembic migrations, cookie-session authentication with Argon2id and CSRF, and
 > organizations with server-side role-based access. The web app (`apps/web`) provides
-> login/registration, an organization switcher, a dashboard, a document list and a review screen
-> with source preview, editable fields and line items, validation findings and processing history,
-> plus an approvals queue and audit timeline, using the generated `packages/api-client`. A Docker
-> Compose local stack runs PostgreSQL, API, worker and web.
+> login/registration, email verification and password recovery, an organization switcher, a
+> dashboard summary, a document list with upload/search/filters/pagination, a review screen with
+> source preview, editable fields and line items, validation findings and processing history,
+> plus an approvals queue, audit timeline, n8n integration/execution screens, member invitations
+> and settings pages, using the generated `packages/api-client`.
+> A Docker Compose local stack runs PostgreSQL, API, worker and web.
 > A GitHub Actions CI baseline covers backend, frontend and API-contract drift.
 > Uploads are queued, processed by the worker, persisted as normalized invoices and validated by
 > deterministic rules; findings are stored and exposed through read/revalidate endpoints.
@@ -33,9 +36,10 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 > idempotent retries. Approval decisions also write an audit entry and an outbox event in the same
 > transaction.
 > **Live OpenAI calls have not been made; tests use mocked providers.**
-> Authenticated callbacks, execution history and manual retry are implemented. Execution UI,
-> workflow activation and customer workflows do not exist yet. Nothing has been deployed. No
-> accuracy, customer, savings or production claims are made.
+> Authenticated callbacks, execution history and manual retry are implemented, and the web app
+> includes n8n integration configuration and execution history screens. Workflow activation and
+> customer workflows do not exist yet. Nothing has been deployed. No accuracy, customer, savings
+> or production claims are made.
 
 The product and architecture baseline is [`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md). Discovery
 findings and the phased build plan are in [`docs/REPOSITORY_AUDIT.md`](docs/REPOSITORY_AUDIT.md)
@@ -131,6 +135,12 @@ Authentication uses HttpOnly session cookies plus CSRF double-submit. Before any
 state-changing request, call `GET /api/v1/auth/csrf` and send the returned token in
 `X-CSRF-Token`. See [`docs/api/AUTH.md`](docs/api/AUTH.md) for the full flow.
 
+Email verification, password reset and invitations use the configured sender. Set
+`EMAIL_PROVIDER=console` for development (events are logged without message bodies) or
+`EMAIL_PROVIDER=smtp` with `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`,
+`SMTP_PASSWORD` and `SMTP_FROM`/`EMAIL_FROM`. SMTP credentials belong only in the git-ignored
+`.env`.
+
 ```bash
 cd apps/api
 uv run pytest          # backend tests (uses TEST_DATABASE_URL)
@@ -160,7 +170,8 @@ npm run build --workspace @docuflow/web
 ```
 
 Start the API first, then open `http://localhost:3000`, register, and create an organization.
-The app shell, organization switcher and auth pages are implemented; invoice screens are not.
+The app shell, organization switcher and auth pages are implemented, along with the dashboard,
+documents list and review screens. See `docs/RECOVERY_PLAN.md` for remaining gaps.
 
 Worker placeholder (native):
 

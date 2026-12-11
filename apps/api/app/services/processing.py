@@ -2,6 +2,7 @@
 
 import logging
 import uuid
+from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -26,7 +27,7 @@ from app.extraction.pdf import PyMuPDFTextExtractor
 from app.extraction.schemas import SCHEMA_VERSION
 from app.jobs.queue import PermanentJobError
 from app.jobs.registry import JobHandler
-from app.models import Document, ExtractionRun, Job
+from app.models import Document, ExtractionRun, Job, OutboxEvent
 from app.services.extraction_persistence import ExtractionPersistenceService
 from app.services.validation import ValidationService
 from app.storage.base import ObjectStorage, StorageError, StorageNotFound
@@ -123,7 +124,12 @@ class DocumentProcessingService:
                         "extraction_run_failure_not_recorded",
                         extra={"document_id": str(document.id)},
                     )
-            await self._mark_failed(document)
+            await self._mark_failed(
+                document,
+                code=code,
+                message=message,
+                terminal=not retryable,
+            )
             logger.warning(
                 "document_processing_failed",
                 extra={
@@ -184,10 +190,35 @@ class DocumentProcessingService:
         document.status = target.value
         document.version += 1
 
-    async def _mark_failed(self, document: Document) -> None:
+    async def _mark_failed(
+        self,
+        document: Document,
+        *,
+        code: str,
+        message: str,
+        terminal: bool,
+    ) -> None:
         try:
-            if document.status != DocumentStatus.FAILED.value:
+            transitioned = document.status != DocumentStatus.FAILED.value
+            if transitioned:
                 self._advance(document, DocumentStatus.FAILED)
+            if transitioned and terminal:
+                self._db.add(
+                    OutboxEvent(
+                        organization_id=document.organization_id,
+                        aggregate_type="document",
+                        aggregate_id=document.id,
+                        event_type="document.processing_failed",
+                        payload_json={
+                            "document_id": str(document.id),
+                            "document_version": document.version,
+                            "error_code": code,
+                        },
+                        status="pending",
+                        attempts=0,
+                        available_at=datetime.now(UTC),
+                    )
+                )
             await self._db.commit()
         except Exception:
             await self._db.rollback()

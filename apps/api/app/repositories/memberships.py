@@ -25,6 +25,30 @@ class MembershipRepository:
         )
         return await self._session.scalar(statement)
 
+    async def get(
+        self,
+        organization_id: uuid.UUID,
+        user_id: uuid.UUID,
+    ) -> OrganizationMember | None:
+        return await self._session.scalar(
+            select(OrganizationMember).where(
+                OrganizationMember.organization_id == organization_id,
+                OrganizationMember.user_id == user_id,
+            )
+        )
+
+    async def count_owners(self, organization_id: uuid.UUID) -> int:
+        value = await self._session.scalar(
+            select(func.count())
+            .select_from(OrganizationMember)
+            .where(
+                OrganizationMember.organization_id == organization_id,
+                OrganizationMember.role == "owner",
+                OrganizationMember.status == "active",
+            )
+        )
+        return int(value or 0)
+
     async def create(
         self,
         *,

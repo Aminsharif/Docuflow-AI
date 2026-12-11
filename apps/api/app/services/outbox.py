@@ -48,6 +48,7 @@ _ALLOWED_DATA = frozenset(
         "due_date",
         "execution_id",
         "integration_id",
+        "error_code",
     }
 )
 

@@ -71,6 +71,10 @@ class MemberResponse(BaseModel):
     joined_at: datetime | None
 
 
+class MemberRoleUpdate(BaseModel):
+    role: str = Field(min_length=1, max_length=20)
+
+
 class MemberListResponse(BaseModel):
     items: list[MemberResponse]
     total: int

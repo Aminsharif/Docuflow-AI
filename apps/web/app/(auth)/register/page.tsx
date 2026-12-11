@@ -28,8 +28,8 @@ export default function RegisterPage() {
           Create your workspace
         </h2>
         <p className="text-sm text-muted-foreground">
-          After registration you can create an organization and invite teammates
-          in a later phase.
+          You can create an organization immediately. Check your email for a
+          verification link.
         </p>
       </div>
 

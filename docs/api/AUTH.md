@@ -14,10 +14,16 @@ Base path: `/api/v1`.
 | POST | `/auth/login` | Authenticate and start a session | CSRF | 200, 401, 429, 422 |
 | POST | `/auth/logout` | Revoke the current session | Session + CSRF | 204, 401 |
 | POST | `/auth/logout-all` | Revoke every session for the user | Session + CSRF | 204, 401 |
+| POST | `/auth/verify-email` | Consume a verification token | CSRF | 200, 400, 429 |
+| POST | `/auth/verify-email/resend` | Resend verification to the current user | Session + CSRF | 202, 401, 429 |
+| POST | `/auth/forgot-password` | Request a reset link (generic response) | CSRF | 202, 429 |
+| POST | `/auth/reset-password` | Set a new password and revoke sessions | CSRF | 204, 400, 429 |
 | GET | `/users/me` | Current user | Session | 200, 401 |
+| PATCH | `/users/me` | Update display name | Session + CSRF | 200, 401, 422 |
 
 `POST /auth/register` accepts `email`, `password` (12–128 characters) and `display_name`.
-It returns the user and sets both cookies; email verification is not implemented yet.
+It returns the user and sets both cookies, then sends a verification email if the provider is
+configured. Login is not blocked while the address is unverified; the UI shows a resend banner.
 
 ## Cookies
 
@@ -55,6 +61,14 @@ await fetch("/api/v1/auth/login", {
 Login and registration **rotate** the CSRF token; the cookie jar picks up the new value.
 Logout clears both cookies. The comparison uses constant-time equality.
 
+## Email delivery
+
+`EMAIL_PROVIDER=console` logs verification/reset/invitation events without message bodies.
+`EMAIL_PROVIDER=smtp` sends through `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`,
+`SMTP_PASSWORD`, `SMTP_FROM` (or `EMAIL_FROM`) and optional `EMAIL_REPLY_TO`. Verification and
+reset tokens are 256-bit random values stored only as SHA-256 hashes, expire on a configurable
+TTL and are single-use. Invitation tokens follow the same pattern.
+
 ## Error codes
 
 All errors use the standard envelope:
@@ -89,7 +103,6 @@ All errors use the standard envelope:
 
 ## Not implemented yet
 
-- Email verification, password reset, invitation acceptance (Phase 1.5 / later).
 - MFA, device/session management UI, suspicious-login detection.
-- Shared-store rate limiting and account lockout.
-- Audit logging of authentication events (Phase 3).
+- Account lockout and user-visible session lists.
+- Audit logging of authentication events (Phase 3 follow-up).

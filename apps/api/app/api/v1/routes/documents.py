@@ -1,10 +1,21 @@
 """Document upload and read routes."""
 
 import uuid
+from datetime import date
 from typing import Annotated, Literal, cast
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Header,
+    Query,
+    Request,
+    Response,
+    UploadFile,
+    status,
+)
 
 from app.api.deps import (
     CurrentAuth,
@@ -60,6 +71,8 @@ async def upload_document(
     session: DbSession,
     storage: StorageDep,
     file: Annotated[UploadFile, File(description="PDF, JPG or PNG invoice")],
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+    allow_duplicate: Annotated[bool, Query()] = False,
 ) -> DocumentResponse:
     await DemoService(session, _settings(request)).assert_upload_allowed(
         auth.session.id,
@@ -89,6 +102,9 @@ async def upload_document(
         organization=context.organization,
         uploaded_by=context.user,
         upload=file,
+        idempotency_key=idempotency_key,
+        request_id=get_request_id(),
+        allow_duplicate=allow_duplicate,
     )
     return DocumentResponse.model_validate(document)
 
@@ -105,17 +121,42 @@ async def list_documents(
     storage: StorageDep,
     page: Annotated[Pagination, Depends(pagination_params)],
     status_filter: Annotated[DocumentStatus | None, Query(alias="status")] = None,
+    search: Annotated[str | None, Query(alias="q", max_length=200)] = None,
+    date_from: Annotated[date | None, Query()] = None,
+    date_to: Annotated[date | None, Query()] = None,
 ) -> DocumentListResponse:
-    items, total = await DocumentService(
-        session, _settings(request), storage
-    ).list_for_organization(
+    rows, total = await DocumentService(session, _settings(request), storage).list_for_organization(
         context.organization.id,
         limit=page.limit,
         offset=page.offset,
         status=status_filter,
+        search=search,
+        date_from=date_from,
+        date_to=date_to,
     )
     return DocumentListResponse(
-        items=[DocumentResponse.model_validate(item) for item in items],
+        items=[
+            DocumentResponse.model_validate(
+                {
+                    "id": document.id,
+                    "organization_id": document.organization_id,
+                    "filename": document.filename,
+                    "mime_type": document.mime_type,
+                    "size_bytes": document.size_bytes,
+                    "checksum": document.checksum,
+                    "page_count": document.page_count,
+                    "status": document.status,
+                    "version": document.version,
+                    "created_at": document.created_at,
+                    "vendor_name": invoice.vendor_name if invoice else None,
+                    "invoice_number": invoice.invoice_number if invoice else None,
+                    "invoice_date": invoice.invoice_date if invoice else None,
+                    "currency": invoice.currency if invoice else None,
+                    "total": invoice.total if invoice else None,
+                }
+            )
+            for document, invoice in rows
+        ],
         total=total,
         limit=page.limit,
         offset=page.offset,

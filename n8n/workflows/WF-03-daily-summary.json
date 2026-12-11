@@ -1,0 +1,89 @@
+{
+  "name": "WF-03 Daily summary - sandbox",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 6,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "0a1b2c3d-0301-4000-8000-000000000301",
+      "name": "Daily schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const store = $getWorkflowStaticData('global');\nstore.dailyCounters = store.dailyCounters || {};\nconst date = new Date().toISOString().slice(0, 10);\nconst counters = store.dailyCounters[date] || { approved: 0, rejected: 0, failed: 0, total: 0 };\nreturn [{ json: { date, counters, sandbox: true, simulated_action: 'sandbox_daily_summary', generated_at: new Date().toISOString() } }];"
+      },
+      "id": "0a1b2c3d-0302-4000-8000-000000000302",
+      "name": "Build daily summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -160,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "0a1b2c3d-0303-4000-8000-000000000303",
+      "name": "Sandbox summary complete",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        80,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Daily schedule": {
+      "main": [
+        [
+          {
+            "node": "Build daily summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build daily summary": {
+      "main": [
+        [
+          {
+            "node": "Sandbox summary complete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "8d6c2f4a-0000-4000-8000-000000000003",
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "docuflow-sandbox-instance"
+  },
+  "tags": []
+}
