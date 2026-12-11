@@ -6,8 +6,8 @@
 
 | Job | What it verifies |
 |---|---|
-| `Backend` | Locked uv install, Ruff format/lint, mypy (app + evaluation), Pytest against a PostgreSQL 18 service, mock evaluation harness, and `alembic check` (models match migrations) |
-| `Frontend` | Locked npm install, ESLint, TypeScript (web + API client + E2E), Vitest (web + API client), and the Next.js production build |
+| `Backend` | Locked uv install, Ruff format/lint, mypy (app + evaluation), Pytest against a PostgreSQL 18 service, `pip-audit`, secret scan, mock evaluation harness, and `alembic check` (models match migrations) |
+| `Frontend` | Locked npm install, ESLint, TypeScript (web + API client + E2E), Vitest (web + API client), `npm audit`, and the Next.js production build |
 | `E2E` | PostgreSQL 18, locked npm/uv dependencies, Chromium, and the Playwright suite against the real API, worker and web build |
 | `API contract` | Re-exports the FastAPI schema, regenerates the typed client, and fails if committed files differ |
 
@@ -52,6 +52,8 @@ uv run ruff format --check .
 uv run ruff check .
 uv run mypy app evaluation
 uv run pytest
+uv run pip-audit
+uv run python -m scripts.secret_scan
 uv run python -m evaluation.run --provider mock --assert-schema-valid-rate 1.0 --assert-field-accuracy 0.95
 DATABASE_URL="$TEST_DATABASE_URL" uv run alembic check
 
@@ -60,6 +62,7 @@ npm ci
 npm run lint
 npm run typecheck
 npm run test
+npm audit --audit-level=high
 npm run build --workspace @docuflow/web
 
 # e2e (requires Chromium)
@@ -76,7 +79,7 @@ git diff --exit-code -- packages/api-client/openapi.json \
 ## Known gaps
 
 - Live AI/OCR evaluation is manual and not run in CI; CI uses the deterministic mock provider.
-- No dependency vulnerability scanning or secret scanning in CI yet (Phase 5).
+- No automated dependency-update bot, SBOM/container scanning or git-history secret scan.
 - No Docker image build or Compose smoke test in CI.
 - No deployment job; staging remains a manual, approved step (Phase 6).
 - The workflow has not yet run on GitHub from this local session; it was validated structurally

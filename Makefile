@@ -17,7 +17,7 @@ WEB_DIR := apps/web
 
 .PHONY: help install dev compose-config down logs migrate-docker check-compose-env \
         dev-api dev-web dev-worker migrate migration openapi eval test test-api test-web \
-        e2e e2e-install lint format typecheck db-up db-down clean
+        e2e e2e-install audit lint format typecheck db-up db-down clean
 
 help: ## Show available targets
 	@echo "DocuFlow AI developer targets"
@@ -77,6 +77,11 @@ e2e: ## Run the Playwright E2E suite
 
 e2e-install: ## Install the Chromium browser used by Playwright
 	npx playwright install chromium
+
+audit: ## Run dependency and secret scans
+	cd $(API_DIR) && uv run pip-audit
+	npm audit --audit-level=high
+	cd $(API_DIR) && uv run python -m scripts.secret_scan
 
 test: test-api test-web ## Run backend and frontend tests
 

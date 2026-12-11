@@ -67,6 +67,12 @@ jobs:
       - name: Test
         run: uv run pytest
 
+      - name: Dependency audit (Python)
+        run: uv run pip-audit
+
+      - name: Secret scan
+        run: uv run python -m scripts.secret_scan
+
       - name: Evaluation harness (mock)
         run: >-
           uv run python -m evaluation.run
@@ -97,6 +103,9 @@ jobs:
 
       - name: Install locked dependencies
         run: npm ci
+
+      - name: Dependency audit
+        run: npm audit --audit-level=high
 
       - name: Lint
         run: npm run lint

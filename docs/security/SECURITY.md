@@ -53,7 +53,7 @@ or external-action decisions.
 | 10 | Unauthorized approval / bypass | `documents.decide` enforced in route dependency and service; document row lock + version checks; submit/decide permission split; callbacks only update `workflow_executions`; approval/outbox atomic | Owner/Admin can decide by design; no separation-of-duties policy yet. Reviewer/approver assignment is not implemented. |
 | 11 | AI or automation mutates approval | AI path has no approval code; callbacks cannot touch documents/approvals; automation failure leaves approval unchanged | Integration/credential compromise could send events elsewhere; outbound allowlist and HMAC rotation remain future. |
 | 12 | Log/data leakage | Structured JSON allowlist; no document text/provider raw output in logs; sanitized errors; callback summaries allowlisted; no stack traces to clients | Third-party AI/OCR provider retention/training terms are not yet documented (5.8). |
-| 13 | Supply-chain/dependency risk | Lockfiles (`uv.lock`, `package-lock.json`); pinned major versions; mocked provider tests | `pip-audit`/`npm audit` and secret scanning are task 5.7. |
+| 13 | Supply-chain/dependency risk | Lockfiles (`uv.lock`, `package-lock.json`); pinned versions; mocked provider tests; `pip-audit` and `npm audit` clean at implementation time; high-confidence tracked-file secret scan in CI | No automated dependency-update bot, SBOM, container scan or git-history secret scan. |
 | 14 | Demo misuse / real side effects (master §14) | Isolated demo user + organization per session; prepared fictional fixtures; uploads, extra organization creation, live processing and integration configuration blocked in code; per-action quotas; approval automation is simulated without HTTP; expiry and worker cleanup | Demo cleanup is periodic rather than immediate; cleanup failures are logged but not alerted. No public deployment yet. |
 
 ## Authentication and authorization model
@@ -222,6 +222,7 @@ Security-relevant automated coverage:
 | Integrations/executions | `test_integration_routes.py`, `test_execution_history_routes.py` |
 | Webhook failures/replay/approval immutability | `test_outbox_dispatcher.py`, `test_workflow_callbacks.py`, `test_failure_scenarios.py` |
 | AI extraction evaluation harness | `test_evaluation.py`; `evaluation/` fixtures and mock run |
+| Dependency and secret scanning | `pip-audit`, `npm audit`, `test_secret_scan.py`, `scripts/secret_scan.py` |
 | n8n signature/dedup logic | `n8n/tests/wf-01-verification.test.mjs` |
 | Browser end-to-end flows | `e2e/*.spec.ts`, `playwright.config.ts` |
 
@@ -241,7 +242,7 @@ cd ../.. && npm test && npm run test:n8n
 5. No encrypted backups/restore drill.
 6. DNS-rebinding/SSRF hardening for integration URLs.
 7. Webhook/integration secret rotation overlap.
-8. No dependency/secret scanning run yet.
+8. No automated dependency-update bot, SBOM/container scanning or git-history secret scan.
 9. No live AI accuracy or red-team result; only mock harness validation exists.
 
 ## Review sign-off
@@ -254,6 +255,7 @@ cd ../.. && npm test && npm run test:n8n
 | Demo isolation and cleanup review | Implementation agent | 2026-12-11 | Complete: isolated sessions, quotas, blocked actions, simulated automation and cleanup tests |
 | AI evaluation harness review | Implementation agent | 2026-12-11 | Complete: 60 synthetic fixtures, mock CI run and versioned results; no live accuracy claim |
 | Browser E2E review | Implementation agent | 2026-12-11 | Complete: 7 Playwright flows including cross-tenant denial and demo expiry |
+| Dependency and secret scan review | Implementation agent | 2026-12-11 | Complete: no known vulnerabilities or tracked-file secrets; CI gates added |
 | Product-owner security acceptance | Pending | — | Required before any public deployment |
 
 This sign-off covers engineering review of the current code only. It does not replace a penetration
