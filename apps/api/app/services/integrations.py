@@ -1,6 +1,9 @@
 """Organization integration configuration with encrypted secrets."""
 
+import hashlib
+import hmac
 import ipaddress
+import json
 import uuid
 from datetime import UTC, datetime
 from typing import Any
@@ -128,34 +131,63 @@ class IntegrationService:
         integration = await self._get(organization_id, integration_id)
         config = self._decrypt(integration)
         webhook_url = self._validate_url(str(config.get("webhook_url", "")))
+        signing_secret = config.get("signing_secret")
 
         error: str | None = None
-        try:
-            async with httpx.AsyncClient(
-                timeout=self._settings.integration_test_timeout_seconds,
-                follow_redirects=False,
-                transport=self._transport,
-            ) as client:
-                response = await client.post(
-                    webhook_url,
-                    json={
+        if not isinstance(signing_secret, str) or not signing_secret:
+            integration.status = "error"
+            error = "The integration signing secret is unavailable."
+        else:
+            try:
+                body = json.dumps(
+                    {
                         "event_type": "integration.test",
                         "integration_id": str(integration.id),
                         "message": "DocuFlow connection test",
                     },
-                    headers={
-                        "X-DocuFlow-Test": "true",
-                        "User-Agent": "DocuFlow-Test/1.0",
-                    },
-                )
-            if 200 <= response.status_code < 300:
-                integration.status = "active"
-            else:
+                    separators=(",", ":"),
+                    ensure_ascii=False,
+                ).encode("utf-8")
+                timestamp = str(int(datetime.now(UTC).timestamp()))
+                signature = hmac.new(
+                    signing_secret.encode("utf-8"),
+                    b"v1." + timestamp.encode("ascii") + b"." + body,
+                    hashlib.sha256,
+                ).hexdigest()
+                async with httpx.AsyncClient(
+                    timeout=self._settings.integration_test_timeout_seconds,
+                    follow_redirects=False,
+                    transport=self._transport,
+                ) as client:
+                    response = await client.post(
+                        webhook_url,
+                        content=body,
+                        headers={
+                            "Content-Type": "application/json",
+                            "X-DocuFlow-Timestamp": timestamp,
+                            "X-DocuFlow-Signature": f"v1={signature}",
+                            "User-Agent": "DocuFlow-Test/1.0",
+                        },
+                    )
+                if 200 <= response.status_code < 300:
+                    integration.status = "active"
+                    others = (
+                        await self._db.scalars(
+                            select(Integration).where(
+                                Integration.organization_id == organization_id,
+                                Integration.id != integration.id,
+                                Integration.status == "active",
+                            )
+                        )
+                    ).all()
+                    for other in others:
+                        other.status = "disabled"
+                else:
+                    integration.status = "error"
+                    error = f"Endpoint returned HTTP {response.status_code}."
+            except httpx.HTTPError:
                 integration.status = "error"
-                error = f"Endpoint returned HTTP {response.status_code}."
-        except httpx.HTTPError:
-            integration.status = "error"
-            error = "The integration endpoint could not be reached."
+                error = "The integration endpoint could not be reached."
 
         integration.last_tested_at = datetime.now(UTC)
         integration.last_test_error = error

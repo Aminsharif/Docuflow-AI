@@ -1,6 +1,9 @@
 """Integration configuration service tests."""
 
 import base64
+import hashlib
+import hmac
+import json
 import uuid
 
 import httpx
@@ -126,6 +129,9 @@ async def test_test_connection_success_updates_status(
     def handler(request: httpx.Request) -> httpx.Response:
         seen["url"] = str(request.url)
         seen["test_header"] = request.headers.get("X-DocuFlow-Test")
+        seen["timestamp"] = request.headers.get("X-DocuFlow-Timestamp")
+        seen["signature"] = request.headers.get("X-DocuFlow-Signature")
+        seen["body"] = request.content
         return httpx.Response(200, json={"ok": True})
 
     service = IntegrationService(
@@ -141,7 +147,40 @@ async def test_test_connection_success_updates_status(
     assert tested.last_tested_at is not None
     assert tested.last_test_error is None
     assert seen["url"] == URL
-    assert seen["test_header"] == "true"
+    assert seen["test_header"] is None
+    payload = json.loads(seen["body"])
+    assert payload["event_type"] == "integration.test"
+    timestamp = seen["timestamp"]
+    assert isinstance(timestamp, str)
+    expected = hmac.new(
+        SECRET.encode("utf-8"),
+        b"v1." + timestamp.encode("ascii") + b"." + seen["body"],
+        hashlib.sha256,
+    ).hexdigest()
+    assert seen["signature"] == f"v1={expected}"
+
+
+async def test_successful_test_disables_other_active_integrations(
+    db_session: AsyncSession,
+) -> None:
+    organization = await _create_org(db_session)
+    service = IntegrationService(
+        db_session,
+        _settings(),
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, json={"ok": True})),
+    )
+    other = await service.create(organization.id, _payload(name="Other n8n"))
+    other_row = await db_session.get(Integration, other.id)
+    assert other_row is not None
+    other_row.status = "active"
+    await db_session.commit()
+
+    created = await service.create(organization.id, _payload(name="Primary n8n"))
+    tested = await service.test_connection(organization.id, created.id)
+
+    assert tested.status == "active"
+    await db_session.refresh(other_row)
+    assert other_row.status == "disabled"
 
 
 async def test_test_connection_transient_failure_is_sanitized(

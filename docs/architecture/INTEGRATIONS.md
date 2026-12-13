@@ -50,9 +50,11 @@ The explicit test action sends:
 }
 ```
 
-with `X-DocuFlow-Test: true`. It does not include document data or the signing secret. Production
-URL validation requires HTTPS and rejects literal private/loopback IPs; hostname DNS rebinding is
-not fully mitigated yet. HTTP and loopback URLs are allowed outside production for local n8n
+signed with `X-DocuFlow-Timestamp` and `X-DocuFlow-Signature: v1=<hex>` using the integration's
+signing secret. It does not include document data.
+
+Production URL validation requires HTTPS and rejects literal private/loopback IPs; hostname DNS
+rebinding is not fully mitigated yet. HTTP and loopback URLs are allowed outside production for local n8n
 testing. HTTP client request logging is suppressed so webhook paths do not appear in logs.
 
 ## Permissions

@@ -6,6 +6,7 @@ import json
 import logging
 import socket
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -51,6 +52,18 @@ _ALLOWED_DATA = frozenset(
         "error_code",
     }
 )
+
+
+@dataclass(frozen=True)
+class _PreparedDispatch:
+    event_id: uuid.UUID
+    event_type: str
+    integration_id: uuid.UUID
+    webhook_url: str
+    body: bytes
+    timestamp: str
+    signature: str
+    trace_id: str
 
 
 class OutboxDispatcher:
@@ -142,10 +155,49 @@ class OutboxDispatcher:
             return event
 
     async def _dispatch(self, event: OutboxEvent, now: datetime) -> None:
+        prepared = await self._prepare_dispatch(event, now)
+        if prepared is None:
+            return
+
+        response: httpx.Response | None = None
+        try:
+            async with httpx.AsyncClient(
+                timeout=self._settings.outbox_dispatch_timeout_seconds,
+                follow_redirects=False,
+                transport=self._transport,
+            ) as client:
+                response = await client.post(
+                    prepared.webhook_url,
+                    content=prepared.body,
+                    headers={
+                        "Content-Type": "application/json",
+                        "X-DocuFlow-Event-Id": str(prepared.event_id),
+                        "X-DocuFlow-Event-Type": prepared.event_type,
+                        "X-DocuFlow-Timestamp": prepared.timestamp,
+                        "X-DocuFlow-Signature": f"v1={prepared.signature}",
+                        "X-DocuFlow-Trace-Id": prepared.trace_id,
+                        "User-Agent": "DocuFlow-Outbox/1.0",
+                    },
+                )
+        except httpx.HTTPError:
+            response = None
+
+        await self._settle_dispatch(
+            prepared.event_id,
+            prepared.integration_id,
+            now,
+            response=response,
+        )
+
+    async def _prepare_dispatch(
+        self,
+        event: OutboxEvent,
+        now: datetime,
+    ) -> _PreparedDispatch | None:
         async with self._session_factory() as session:
             stored = await session.get(OutboxEvent, event.id, with_for_update=True)
             if stored is None or stored.status != OUTBOX_DISPATCHING:
-                return
+                return None
 
             organization = await session.get(Organization, stored.organization_id)
             if organization is not None and bool(organization.settings_json.get("demo")):
@@ -166,7 +218,7 @@ class OutboxDispatcher:
                     status=OUTBOX_DISPATCHED,
                     error=None,
                 )
-                return
+                return None
 
             integration = await session.scalar(
                 select(Integration)
@@ -193,7 +245,7 @@ class OutboxDispatcher:
                     status=OUTBOX_FAILED,
                     error="No active n8n integration is configured.",
                 )
-                return
+                return None
 
             try:
                 config = self._decrypt(integration)
@@ -218,7 +270,7 @@ class OutboxDispatcher:
                     status=OUTBOX_FAILED,
                     error="The integration configuration is unavailable.",
                 )
-                return
+                return None
 
             execution = await self._record_execution(
                 session,
@@ -227,6 +279,11 @@ class OutboxDispatcher:
                 status="dispatched",
                 now=now,
             )
+            if execution.status in TERMINAL_WORKFLOW_STATUSES:
+                # A callback already completed this attempt before a worker retry.
+                await self._finish(session, stored, status=OUTBOX_DISPATCHED, error=None)
+                return None
+
             envelope = build_envelope(
                 stored,
                 extra_data={
@@ -241,68 +298,94 @@ class OutboxDispatcher:
             ).encode("utf-8")
             timestamp = str(int(now.timestamp()))
             signature = _sign(signing_secret, timestamp, body)
-            try:
-                async with httpx.AsyncClient(
-                    timeout=self._settings.outbox_dispatch_timeout_seconds,
-                    follow_redirects=False,
-                    transport=self._transport,
-                ) as client:
-                    response = await client.post(
-                        webhook_url,
-                        content=body,
-                        headers={
-                            "Content-Type": "application/json",
-                            "X-DocuFlow-Event-Id": str(stored.id),
-                            "X-DocuFlow-Event-Type": stored.event_type,
-                            "X-DocuFlow-Timestamp": timestamp,
-                            "X-DocuFlow-Signature": f"v1={signature}",
-                            "X-DocuFlow-Trace-Id": envelope["trace_id"],
-                            "User-Agent": "DocuFlow-Outbox/1.0",
-                        },
+            prepared = _PreparedDispatch(
+                event_id=stored.id,
+                event_type=stored.event_type,
+                integration_id=integration.id,
+                webhook_url=webhook_url,
+                body=body,
+                timestamp=timestamp,
+                signature=signature,
+                trace_id=str(envelope["trace_id"]),
+            )
+            # Commit before the outbound call so the callback can update the
+            # execution without waiting on this transaction's row lock.
+            await session.commit()
+            return prepared
+
+    async def _settle_dispatch(
+        self,
+        event_id: uuid.UUID,
+        integration_id: uuid.UUID,
+        now: datetime,
+        *,
+        response: httpx.Response | None,
+    ) -> None:
+        async with self._session_factory() as session:
+            stored = await session.get(OutboxEvent, event_id, with_for_update=True)
+            if stored is None or stored.status != OUTBOX_DISPATCHING:
+                return
+
+            execution = await session.scalar(
+                select(WorkflowExecution)
+                .where(WorkflowExecution.outbox_event_id == stored.id)
+                .with_for_update()
+            )
+            terminal = execution is not None and execution.status in TERMINAL_WORKFLOW_STATUSES
+
+            if response is None:
+                if terminal:
+                    await self._finish(session, stored, status=OUTBOX_DISPATCHED, error=None)
+                else:
+                    await self._retry_or_dead_letter(
+                        session,
+                        stored,
+                        now=now,
+                        error="The integration endpoint could not be reached.",
+                        integration_id=integration_id,
                     )
-            except httpx.HTTPError:
-                await self._retry_or_dead_letter(
-                    session,
-                    stored,
-                    now=now,
-                    error="The integration endpoint could not be reached.",
-                    integration_id=integration.id,
-                )
                 return
 
             if 200 <= response.status_code < 300:
-                await self._record_execution(
-                    session,
-                    stored,
-                    integration.id,
-                    status="running",
-                    now=now,
-                    summary={"dispatch": "accepted"},
-                )
+                if not terminal:
+                    await self._record_execution(
+                        session,
+                        stored,
+                        integration_id,
+                        status="running",
+                        now=now,
+                        summary={"dispatch": "accepted"},
+                    )
                 await self._finish(session, stored, status=OUTBOX_DISPATCHED, error=None)
             elif _is_retryable(response.status_code):
-                await self._retry_or_dead_letter(
-                    session,
-                    stored,
-                    now=now,
-                    error=f"Endpoint returned HTTP {response.status_code}.",
-                    integration_id=integration.id,
-                )
+                if terminal:
+                    await self._finish(session, stored, status=OUTBOX_DISPATCHED, error=None)
+                else:
+                    await self._retry_or_dead_letter(
+                        session,
+                        stored,
+                        now=now,
+                        error=f"Endpoint returned HTTP {response.status_code}.",
+                        integration_id=integration_id,
+                    )
             else:
-                await self._record_execution(
-                    session,
-                    stored,
-                    integration.id,
-                    status="failed",
-                    now=now,
-                    summary={"error": f"Endpoint returned HTTP {response.status_code}."},
-                )
-                await self._finish(
-                    session,
-                    stored,
-                    status=OUTBOX_FAILED,
-                    error=f"Endpoint returned HTTP {response.status_code}.",
-                )
+                if terminal:
+                    await self._finish(session, stored, status=OUTBOX_DISPATCHED, error=None)
+                else:
+                    await self._record_execution(
+                        session,
+                        stored,
+                        integration_id,
+                        status="failed",
+                        now=now,
+                        summary={"error": f"Endpoint returned HTTP {response.status_code}."},
+                    )
+                    await self._finish(
+                        session,
+                        stored,
+                        status=OUTBOX_FAILED,
+                        error=f"Endpoint returned HTTP {response.status_code}.",
+                    )
 
     async def _retry_or_dead_letter(
         self,
@@ -379,10 +462,14 @@ class OutboxDispatcher:
             await session.flush()
         else:
             execution.integration_id = integration_id
-            execution.status = status
             execution.attempt = event.attempts
             if execution.started_at is None:
                 execution.started_at = now
+            if execution.status in TERMINAL_WORKFLOW_STATUSES:
+                # A callback outcome is authoritative; never downgrade it to
+                # an in-flight or retry status.
+                return execution
+        execution.status = status
         if summary is not None:
             execution.response_summary = summary
         if status in TERMINAL_WORKFLOW_STATUSES:

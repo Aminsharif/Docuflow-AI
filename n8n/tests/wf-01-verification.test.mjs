@@ -152,6 +152,38 @@ test("rejects a stale timestamp", async () => {
   assert.equal(result.json.body.reason, "timestamp_outside_tolerance");
 });
 
+test("acknowledges a signed integration probe without a sandbox callback", async () => {
+  const request = signedRequest({
+    event_type: "integration.test",
+    integration_id: "44444444-4444-4444-4444-444444444444",
+    message: "DocuFlow connection test",
+  });
+
+  const [result] = await runVerify(request);
+
+  assert.equal(result.json.process, false);
+  assert.equal(result.json.responseCode, 200);
+  assert.equal(result.json.body.test, true);
+  assert.equal(result.json.callback_body, undefined);
+});
+
+test("rejects an unsigned integration probe", async () => {
+  const item = { json: { headers: {} } };
+  const raw = Buffer.from(
+    JSON.stringify({
+      event_type: "integration.test",
+      integration_id: "44444444-4444-4444-4444-444444444444",
+    }),
+    "utf8",
+  );
+
+  const [result] = await runVerify({ raw, item });
+
+  assert.equal(result.json.process, false);
+  assert.equal(result.json.responseCode, 401);
+  assert.equal(result.json.body.reason, "missing_or_invalid_signature");
+});
+
 test("rejects unsupported event types", async () => {
   const request = signedRequest(envelope({ event_type: "invoice.paid" }));
 

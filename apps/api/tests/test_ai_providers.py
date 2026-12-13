@@ -185,7 +185,9 @@ async def test_timeout_is_retryable() -> None:
 
 def test_missing_configuration_is_rejected() -> None:
     with pytest.raises(ProviderNotConfiguredError):
-        OpenAIInvoiceExtractionProvider(Settings(app_env="test"))
+        OpenAIInvoiceExtractionProvider(
+            Settings(app_env="test", openai_api_key=None, openai_model=None)
+        )
 
 
 async def test_empty_document_is_rejected() -> None:

@@ -62,8 +62,13 @@ AES-GCM ciphertext using `INTEGRATION_ENCRYPTION_KEY` (base64 32-byte key).
 - `last_tested_at`;
 - `last_test_error` with a sanitized message (`HTTP 503`, unreachable endpoint).
 
-The test does not include the signing secret, invoice data or document content. It has a short
-timeout (`INTEGRATION_TEST_TIMEOUT_SECONDS`, default 10s). HMAC-signed delivery is task 4.3.
+A successful test makes that integration the only `active` n8n endpoint for the organization; any
+other active integrations are set to `disabled` so event dispatch has a single deterministic target.
+
+The probe is signed with the integration's signing secret using the same scheme as business
+events (`X-DocuFlow-Timestamp` and `X-DocuFlow-Signature: v1=<hex>`), so one webhook endpoint can
+verify every request. It does not include invoice data or document content. It has a short timeout
+(`INTEGRATION_TEST_TIMEOUT_SECONDS`, default 10s).
 
 ## Errors
 

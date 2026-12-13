@@ -18,6 +18,7 @@ from sqlalchemy.pool import NullPool
 from app.core.config import Settings
 from app.integrations.crypto import IntegrationCrypto
 from app.models import Integration, Organization, OutboxEvent, WorkflowExecution
+from app.services.callbacks import WorkflowCallbackService
 from app.services.outbox import OutboxDispatcher, build_envelope
 
 KEY = base64.urlsafe_b64encode(b"o" * 32).decode("ascii")
@@ -318,6 +319,67 @@ async def test_retry_then_success(
     assert execution is not None
     assert execution.status == "running"
     assert execution.attempt == 2
+
+
+async def test_callback_during_dispatch_keeps_terminal_outcome(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    _, event_id = await _seed(session_factory)
+    seen: dict[str, Any] = {}
+
+    class CallbackTransport(httpx.AsyncBaseTransport):
+        async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+            envelope = json.loads(request.content)
+            callback_body = json.dumps(
+                {
+                    "execution_id": envelope["data"]["execution_id"],
+                    "event_id": envelope["event_id"],
+                    "integration_id": envelope["data"]["integration_id"],
+                    "status": "succeeded",
+                    "summary": {"message": "callback during dispatch"},
+                },
+                separators=(",", ":"),
+            ).encode("utf-8")
+            timestamp = str(int(datetime.now(UTC).timestamp()))
+            signature = hmac.new(
+                SECRET.encode("utf-8"),
+                b"v1." + timestamp.encode("ascii") + b"." + callback_body,
+                hashlib.sha256,
+            ).hexdigest()
+
+            async with session_factory() as session:
+                # Fail fast if the dispatcher still holds the execution row lock
+                # while it is waiting for the webhook response.
+                await session.execute(text("SET LOCAL lock_timeout = '500ms'"))
+                execution = await WorkflowCallbackService(session, _settings()).handle(
+                    callback_body,
+                    timestamp=timestamp,
+                    signature=f"v1={signature}",
+                )
+                seen["callback_status"] = execution.status
+
+            return httpx.Response(200, json={"ok": True})
+
+    dispatcher = OutboxDispatcher(
+        session_factory,
+        _settings(),
+        worker_id="dispatch-test",
+        transport=CallbackTransport(),
+    )
+
+    assert await dispatcher.run_once() is True
+
+    assert seen["callback_status"] == "succeeded"
+    async with session_factory() as session:
+        stored = await session.get(OutboxEvent, event_id)
+        assert stored is not None
+        assert stored.status == "dispatched"
+        assert stored.attempts == 1
+    execution = await _execution(session_factory, event_id)
+    assert execution is not None
+    assert execution.status == "succeeded"
+    assert execution.finished_at is not None
+    assert execution.response_summary == {"message": "callback during dispatch"}
 
 
 async def test_4xx_is_terminal(

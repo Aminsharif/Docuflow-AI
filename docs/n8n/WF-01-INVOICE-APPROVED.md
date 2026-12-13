@@ -89,11 +89,16 @@ and CSRF and updates only the workflow execution record. It cannot change invoic
 The callback payload includes `execution_id`, `event_id` and `integration_id` from the signed
 envelope data.
 
+The same production endpoint accepts `integration.test` connection probes from DocuFlow. They are
+verified with the same signature and timestamp rules as business events; a valid probe returns
+`200 {"ok": true, "test": true}` and does not touch dedup state or dispatch a callback.
+
 ## Responses
 
 | Condition | HTTP |
 |---|---|
 | Valid new event, callback succeeded | 200 |
+| Valid signed `integration.test` probe | 200 with `test: true`, no callback |
 | Duplicate event ID | 200 with `duplicate: true` |
 | Missing/invalid signature or stale timestamp | 401 |
 | Invalid JSON, missing event ID or unsupported event type | 400 |
@@ -108,6 +113,7 @@ node --test n8n/tests/wf-01-verification.test.mjs
 The harness runs the workflow's actual Code-node JavaScript against:
 
 - valid signature and sandbox result;
+- signed `integration.test` probe (no callback) and unsigned probe rejection;
 - invalid signature;
 - stale timestamp;
 - unsupported event type;
