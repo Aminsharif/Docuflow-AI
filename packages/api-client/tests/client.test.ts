@@ -194,6 +194,49 @@ describe("createApiClient", () => {
     });
   });
 
+  it("notifies on 401 responses and still rejects with ApiError", async () => {
+    const onUnauthorized = vi.fn();
+    const fetchImpl = fetchMock(async () =>
+      jsonResponse(
+        {
+          error: {
+            code: "unauthenticated",
+            message: "Authentication is required.",
+            details: null,
+            request_id: "req-2",
+          },
+        },
+        401,
+      ),
+    );
+    const api = createApiClient({ fetchImpl, onUnauthorized });
+
+    await expect(api.auth.me()).rejects.toMatchObject({
+      status: 401,
+      code: "unauthenticated",
+    });
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not notify on non-401 errors", async () => {
+    const onUnauthorized = vi.fn();
+    const fetchImpl = fetchMock(async () =>
+      jsonResponse(
+        {
+          error: {
+            code: "forbidden",
+            message: "You do not have permission to perform this action.",
+          },
+        },
+        403,
+      ),
+    );
+    const api = createApiClient({ fetchImpl, onUnauthorized });
+
+    await expect(api.auth.me()).rejects.toMatchObject({ status: 403 });
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
   it("handles 204 responses without a body", async () => {
     document.cookie = `${CSRF_COOKIE}=csrf-token-123; path=/`;
     const fetchImpl = fetchMock(async (input) => {

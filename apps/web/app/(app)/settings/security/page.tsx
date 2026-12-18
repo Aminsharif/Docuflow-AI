@@ -17,7 +17,7 @@ import {
 import { authApi, getErrorMessage } from "@/lib/api/client";
 
 export default function SecuritySettingsPage() {
-  const { user, logout } = useSession();
+  const { user, logoutAll } = useSession();
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -27,8 +27,7 @@ export default function SecuritySettingsPage() {
     setPending(true);
     setError(null);
     try {
-      await authApi.logoutAll();
-      await logout();
+      await logoutAll();
       router.replace("/login");
     } catch (caught) {
       setError(getErrorMessage(caught));
@@ -60,7 +59,11 @@ export default function SecuritySettingsPage() {
             {user?.email_verified_at ? "Verified" : "Not verified"}
           </Badge>
           {user?.email_verified_at ? null : (
-            <Button variant="outline" size="sm" onClick={() => void resendVerification()}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void resendVerification()}
+            >
               Resend verification email
             </Button>
           )}

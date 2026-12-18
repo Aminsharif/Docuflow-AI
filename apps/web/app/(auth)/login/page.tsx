@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { LoginForm, type LoginValues } from "@/components/auth/login-form";
 import { useSession } from "@/components/providers/session-provider";
 import { authApi } from "@/lib/api/client";
+import { safeReturnPath } from "@/lib/navigation";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -14,7 +15,8 @@ export default function LoginPage() {
   async function handleLogin(values: LoginValues) {
     await authApi.login(values);
     await refresh();
-    router.replace("/dashboard");
+    const next = new URLSearchParams(window.location.search).get("next");
+    router.replace(safeReturnPath(next));
   }
 
   return (

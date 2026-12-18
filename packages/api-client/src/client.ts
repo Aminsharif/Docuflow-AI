@@ -91,6 +91,8 @@ export interface ApiClientConfig {
   csrfCookieName?: string;
   /** Injectable fetch for tests or non-browser runtimes. */
   fetchImpl?: typeof fetch;
+  /** Called once for any response that indicates the session is unauthorized. */
+  onUnauthorized?: () => void;
 }
 
 interface RequestOptions {
@@ -309,6 +311,9 @@ export function createApiClient(config: ApiClientConfig = {}): ApiClient {
     }
 
     if (!response.ok) {
+      if (response.status === 401) {
+        config.onUnauthorized?.();
+      }
       throw new ApiError("Could not initialize CSRF protection.", {
         status: response.status,
         code: "csrf_init_failed",
@@ -379,6 +384,9 @@ export function createApiClient(config: ApiClientConfig = {}): ApiClient {
 
     if (!response.ok) {
       const envelope = payload as ApiErrorEnvelope | null;
+      if (response.status === 401) {
+        config.onUnauthorized?.();
+      }
       throw new ApiError(envelope?.error?.message ?? "The request could not be completed.", {
         status: response.status,
         code: envelope?.error?.code ?? "request_failed",

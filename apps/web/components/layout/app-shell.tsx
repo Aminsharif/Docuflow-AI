@@ -27,6 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { getErrorMessage } from "@/lib/api/client";
+import { loginPathFor } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -293,12 +294,14 @@ function AppShellLayout({ children }: { children: ReactNode }) {
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, loading, error, refresh } = useSession();
   const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
     if (!loading && !user && !error) {
-      router.replace("/login");
+      const currentPath = `${pathname}${window.location.search}${window.location.hash}`;
+      router.replace(loginPathFor(currentPath));
     }
-  }, [loading, user, error, router]);
+  }, [loading, user, error, router, pathname]);
 
   if (loading) {
     return <WorkspaceLoading />;

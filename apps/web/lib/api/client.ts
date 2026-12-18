@@ -2,9 +2,20 @@ import { createApiClient } from "@docuflow/api-client";
 
 export { ApiError, getErrorMessage } from "@docuflow/api-client";
 
+type UnauthorizedHandler = () => void;
+
+let unauthorizedHandler: UnauthorizedHandler | null = null;
+
+export function setUnauthorizedHandler(
+  handler: UnauthorizedHandler | null,
+): void {
+  unauthorizedHandler = handler;
+}
+
 const client = createApiClient({
   baseUrl: process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api/v1",
   csrfCookieName: process.env.NEXT_PUBLIC_CSRF_COOKIE_NAME ?? "docuflow_csrf",
+  onUnauthorized: () => unauthorizedHandler?.(),
 });
 
 export const authApi = client.auth;
