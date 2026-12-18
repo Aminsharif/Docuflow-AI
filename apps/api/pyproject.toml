@@ -2,6 +2,7 @@
 name = "docuflow-api"
 version = "0.1.0"
 description = "DocuFlow AI backend API"
+license = "MIT"
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "alembic>=1.14.0",

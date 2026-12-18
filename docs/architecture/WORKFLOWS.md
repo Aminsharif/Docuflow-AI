@@ -61,7 +61,6 @@ signing secret and outbox dispatcher settings.
 
 ## Not implemented yet
 
-- Execution UI.
 - Automatic timeout reaper.
 - Callback IP allowlists.
 - Outbox/execution retention and pruning.

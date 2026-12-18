@@ -76,7 +76,6 @@ never changed by a retry.
 
 ## Not implemented yet
 
-- Execution UI.
 - Bulk retry or retry with a different integration.
 - Automatic timeout reaper creating `timed_out` executions.
 - Execution retention/pruning.

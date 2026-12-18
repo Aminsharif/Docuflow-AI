@@ -157,6 +157,9 @@ A task is complete only when:
 
 ## Progress log
 
+Entries are dated snapshots: test counts and environment notes reflect the date shown. Open items
+identified after those dates are recorded in later rows rather than silently rewritten.
+
 | Date | Task | Status | Notes |
 |---|---|---|---|
 | 2026-12-11 | R1.1 Environment verification | Blocked (live AI) | Mocked processing tests pass; `.env` has no `OPENAI_API_KEY`, so a live extraction run and worker smoke test were not performed |
@@ -177,5 +180,15 @@ A task is complete only when:
 | 2026-12-11 | R2.8 Backend gaps | Complete | Upload idempotency, checksum duplicate guard, upload/edit audit, extraction run detail/pagination |
 | 2026-12-11 | R2.9 n8n WF-02–04 and rotation | Complete | WF-02 processing-failed event + workflow, WF-03 daily summary, WF-04 maintenance cleanup, previous-secret overlap verification and 18 n8n tests. One active integration URL still needs an n8n router to run WF-01 and WF-02 together. |
 | 2026-12-11 | R2.10 Deletion UX / soft delete | Partial | Owner/Admin delete control added; deletion remains a hard delete pending an ADR |
-
+| 2026-12-18 | R3.1 Usage metering | Not started | No per-organization usage counters, budget thresholds or spend warnings yet |
+| 2026-12-18 | R3.2 Demo analytics | Not started | No demo-session or fixture-use analytics collection |
+| 2026-12-18 | R3.3 Full browser E2E | Partial | Playwright now covers 15 flows, including upload, retries, organization switching and session lifecycle; some setup still uses the API, and a fully browser-driven approval-to-execution journey remains incomplete |
+| 2026-12-18 | R3.4 Accessibility and responsive tests | Not started | No automated axe/keyboard/viewport gate in the browser suite |
+| 2026-12-18 | R3.5 Live AI evaluation | Not started | No verified live-provider run, accuracy result or committed live evaluation report |
+| 2026-12-18 | R3.6 Documentation deliverables | Partial | README/status truth cleanup and governance docs added; `docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/API_GUIDE.md` and `docs/TEST_PLAN.md` are still missing |
+| 2026-12-18 | R3.7 Optional hardening | Not started | Malware-scanning interface and field-level extraction evidence/confidence remain unimplemented |
+| 2026-12-18 | Review follow-up: E2E fixture decoupling | Complete | Signed `integration.test` probes no longer consume the E2E fail-once fixture; the connection-test helper asserts an active integration |
+| 2026-12-18 | Review follow-up: organization switching | Complete | Tenant-scoped page subtree resets on organization change; browser tests cover queued uploads, settings, filters and pagination |
+| 2026-12-18 | Review follow-up: session handling | Complete | Global 401 redirect with validated return path; logout-all is a single session-provider action; browser tests cover both |
+| 2026-12-18 | Documentation and governance truth cleanup | Complete | README and status docs reconciled with the committed tree; LICENSE, security policy, contribution guide and GitHub templates added |
 

@@ -72,4 +72,5 @@ timeline yet.
 
 - Free-text search across actor, action and metadata.
 - Export, retention controls or a full event catalogue.
-- Audit entries for uploads, downloads, edits and automation.
+- Audit entries for document reads/downloads, authentication events, invitations, membership
+  changes and integration changes.

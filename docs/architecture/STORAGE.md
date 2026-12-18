@@ -83,6 +83,5 @@ API or written to logs.
 
 ## Not implemented yet
 
-- Authorization-gated download URLs and local streaming endpoints.
 - Malware scanning, object lifecycle rules and retention deletion (Phase 5/6).
 - R2 integration tests against a real bucket; no credentials are configured in this environment.

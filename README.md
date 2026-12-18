@@ -5,29 +5,30 @@
 Intelligent document processing and business automation platform.
 
 DocuFlow AI turns supplier invoices into structured, validated data and routes approved
-information into business workflows. The intended Release 1 flow is:
+information into business workflows. The Release 1 workflow is:
 
 ```text
 upload -> AI extraction -> deterministic validation -> human review/edit
        -> human approval/rejection -> signed n8n automation -> execution history + audit trail
 ```
 
-> **Status:** Phase 0 (discovery), Phase 1 (foundation), Phase 2 (document processing) and
-> Phase 3 (validation, review and approval) are complete. Phase 4 (n8n automation) is complete.
-> Phase 5 planned security, demo and QA tasks are complete. Phase 6 (staging/operations) has not
-> started and requires explicit approval for host, DNS, TLS and credentials. Remaining Phase 1–5
-> gaps are tracked in `docs/RECOVERY_PLAN.md` (approval assignment/history, usage metering,
-> accessibility coverage, live AI verification and a soft-delete decision).
-> The API skeleton (`apps/api`) runs with health/readiness/version endpoints, PostgreSQL
-> models, Alembic migrations, cookie-session authentication with Argon2id and CSRF, and
-> organizations with server-side role-based access. The web app (`apps/web`) provides
-> login/registration, email verification and password recovery, an organization switcher, a
-> dashboard summary, a document list with upload/search/filters/pagination, a review screen with
-> source preview, editable fields and line items, validation findings and processing history,
-> plus an approvals queue, audit timeline, n8n integration/execution screens, member invitations
-> and settings pages, using the generated `packages/api-client`.
-> A Docker Compose local stack runs PostgreSQL, API, worker and web.
-> A GitHub Actions CI baseline covers backend, frontend and API-contract drift.
+> **Status:** The local Release 1 workflow is implemented through extraction, validation, human
+> review, approval/rejection, signed n8n callbacks, execution history and audit. Phase 5 hardening
+> and QA are **partial**; Phase 6 (staging/operations) has not started and requires explicit
+> approval for host, DNS, TLS, object storage and provider credentials. Open work is tracked in
+> [`docs/RECOVERY_PLAN.md`](docs/RECOVERY_PLAN.md) and includes approval assignment/history, usage
+> metering, accessibility/responsive coverage, live AI verification, the soft-delete decision, and
+> the PRD, architecture, API-guide and test-plan deliverables.
+>
+> The API (`apps/api`) provides health/readiness/version endpoints, PostgreSQL models, Alembic
+> migrations, cookie-session authentication with Argon2id and CSRF, organizations with server-side
+> role-based access, uploads, extraction jobs, validation, review, approvals and n8n
+> integration/execution APIs. The web app (`apps/web`) provides login/registration, email
+> verification and password recovery, an organization switcher, dashboard, document
+> upload/list/review, approvals, audit timeline, n8n integration/execution screens, member
+> invitations and settings pages, using the generated `packages/api-client`.
+> A Docker Compose local stack runs PostgreSQL, API, worker and web. GitHub Actions covers
+> backend, frontend, E2E and API-contract drift; see the badge above for current status.
 > Uploads are queued, processed by the worker, persisted as normalized invoices and validated by
 > deterministic rules; findings are stored and exposed through read/revalidate endpoints.
 > Reviewers can read and edit invoices with optimistic concurrency, line-item replacement and
@@ -35,11 +36,13 @@ upload -> AI extraction -> deterministic validation -> human review/edit
 > viewers are read-only; decisions store an actor/comment/invoice-version snapshot and support
 > idempotent retries. Approval decisions also write an audit entry and an outbox event in the same
 > transaction.
-> **Live OpenAI calls have not been made; tests use mocked providers.**
 > Authenticated callbacks, execution history and manual retry are implemented, and the web app
 > includes n8n integration configuration and execution history screens. Workflow activation and
-> customer workflows do not exist yet. Nothing has been deployed. No accuracy, customer, savings
-> or production claims are made.
+> customer workflows do not exist yet.
+>
+> **Live OpenAI calls have not been made; tests use mocked providers.** Nothing has been deployed.
+> Known deployment blockers are listed in [`docs/security/SECURITY.md`](docs/security/SECURITY.md).
+> No accuracy, customer, savings or production claims are made.
 
 The product and architecture baseline is [`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md). Discovery
 findings and the phased build plan are in [`docs/REPOSITORY_AUDIT.md`](docs/REPOSITORY_AUDIT.md)
@@ -60,28 +63,26 @@ and [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
 |---|---|---|
 | Node.js | 24.x | npm 11.x; npm workspaces |
 | Python | 3.13 | Isolated environment; never the Anaconda base |
-| uv | latest | Python dependency manager (installed in Phase 1.2) |
+| uv | 0.13.13 | Python dependency manager (pinned in CI) |
 | PostgreSQL | 18.x | Local dev uses `docuflow_dev` and `docuflow_test` |
 | Docker + Compose | optional | Not required for the native workflow; daemon must run for Compose |
 | GNU Make | optional | Not installed on the current Windows host; Linux/CI target |
 
-## Target repository layout
+## Repository layout
 
 ```text
 apps/
   web/          Next.js + TypeScript
-  api/          FastAPI application, domain, services, migrations
-  worker/       Background worker process
+  api/          FastAPI application, worker, models, migrations and tests
 packages/
   api-client/   Typed API client
-  shared-types/ Shared TypeScript types
-infrastructure/ Docker, Nginx, scripts
-n8n/            Workflow exports and integration documentation
+e2e/            Playwright browser tests
+infrastructure/ Docker initialization and supporting infrastructure
+n8n/            Importable sandbox workflows, tests and runbooks
 docs/           Plan, audit, ADRs, architecture, security, testing, deployment
 ```
 
-Only `docs/`, `apps/api/`, `apps/web/` and `packages/api-client/` exist today. The rest is
-created incrementally per the implementation plan.
+The worker runs from `apps/api/app/workers/`; there is no separate worker package.
 
 ## Local development
 
@@ -95,6 +96,9 @@ cp .env.compose.example .env.compose   # fill POSTGRES_PASSWORD and APP_SECRET_K
 docker compose --env-file .env.compose up --build
 # or: make dev
 ```
+
+Set `INTEGRATION_ENCRYPTION_KEY` in that file as well before configuring automation integrations;
+without it, integration endpoints return `encryption_not_configured`.
 
 | URL | Service |
 |---|---|
@@ -115,7 +119,7 @@ use `.env.example` as the template. See [`docs/architecture/DATABASE.md`](docs/a
 
 ```bash
 cd apps/api
-uv sync                      # creates .venv from uv.lock (Python 3.13.18)
+uv sync --frozen             # creates .venv from uv.lock (Python 3.13.18)
 uv run alembic upgrade head  # apply migrations (uses DATABASE_URL)
 uv run uvicorn app.main:app --reload --port 8000 --no-access-log
 ```
@@ -153,7 +157,7 @@ uv run mypy app
 
 ```bash
 # from the repository root
-npm install
+npm ci
 npm run dev:web        # Next.js on http://localhost:3000
 ```
 
@@ -170,10 +174,10 @@ npm run build --workspace @docuflow/web
 ```
 
 Start the API first, then open `http://localhost:3000`, register, and create an organization.
-The app shell, organization switcher and auth pages are implemented, along with the dashboard,
-documents list and review screens. See `docs/RECOVERY_PLAN.md` for remaining gaps.
+The app shell, organization switcher, auth pages, upload/document review flow, approvals, activity,
+automation and settings screens are implemented. See `docs/RECOVERY_PLAN.md` for remaining gaps.
 
-Worker placeholder (native):
+Worker (native):
 
 ```bash
 cd apps/api
@@ -211,6 +215,8 @@ not installed.
 
 | Document | Purpose |
 |---|---|
+| [`SECURITY.md`](SECURITY.md) | Vulnerability reporting and security policy |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Development setup, quality gates and contribution process |
 | [`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md) | Product and architecture baseline |
 | [`docs/REPOSITORY_AUDIT.md`](docs/REPOSITORY_AUDIT.md) | Phase 0 findings, risks, conflicts |
 | [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) | Phased tasks, dependencies, acceptance criteria |
@@ -254,12 +260,22 @@ not installed.
 
 ## Security
 
+- See [`SECURITY.md`](SECURITY.md) for how to report vulnerabilities privately and for the
+  supported-version policy. The implementation threat model and residual risks are in
+  [`docs/security/SECURITY.md`](docs/security/SECURITY.md).
 - Never commit `.env`, credentials, API keys or document contents.
 - Use `.env.example` (placeholders only) as the template.
-- Report suspected vulnerabilities privately to the maintainer; do not open a public issue
-  containing exploit details or secrets.
 - The local development database is not production data.
+
+## Contributing
+
+Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before opening a pull request. Contributions are accepted
+under the repository's MIT License. Do not include secrets or real invoice data in issues, tests,
+logs or fixtures.
 
 ## License
 
-No license has been chosen yet. Do not assume permission to redistribute.
+DocuFlow AI's original source code is available under the [MIT License](LICENSE). Third-party
+dependencies retain their own licenses. In particular, PyMuPDF is offered under AGPL/commercial
+terms; review those terms before redistributing the combined application or operating it
+commercially.

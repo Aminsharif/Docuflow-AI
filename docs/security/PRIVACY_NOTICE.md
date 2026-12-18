@@ -44,7 +44,7 @@ Depending on configuration, data may be sent to:
 | Cloudflare R2 (or another configured S3-compatible store) | Original files | Private object storage in production |
 | n8n | Approved/rejected invoice summary events | Customer-configured automation |
 | Hosting/PostgreSQL provider | Application records and logs | Application operation |
-| Email provider (future) | Account/notification email | Not implemented in Release 1 |
+| Email provider (`console` in development or configured SMTP) | Account, verification, password-reset and invitation email | Implemented |
 
 No live OpenAI call is made by the automated test suite or the public demo. The demo uses prepared
 fictional fixtures.
@@ -83,9 +83,9 @@ call AI providers, configure integrations or trigger external actions.
 
 ## Your choices
 
-- Owners/Admins can delete documents through the API.
-- Members can be suspended or removed by an organization manager when member management is
-  implemented.
+- Owners/Admins can delete documents in the application.
+- Owners/Admins can change member roles and remove members. Member suspension and self-service
+  account deletion are not implemented.
 - For access, correction or full tenant deletion requests, contact the deployment operator.
 
 **Privacy contact:** configure a real monitored address before any public deployment. No

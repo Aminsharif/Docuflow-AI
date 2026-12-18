@@ -128,8 +128,7 @@ permissions and wrong-state `409`s.
 
 ## Not implemented yet
 
-- Validation rules and human review.
 - Retention jobs for raw-output references (never populated today).
-- AI evaluation and confidence calibration.
+- Live AI evaluation results and confidence calibration.
 - Heartbeats during long provider calls; the queue reclaims expired leases after
   `JOB_LEASE_SECONDS` and handlers must stay idempotent.

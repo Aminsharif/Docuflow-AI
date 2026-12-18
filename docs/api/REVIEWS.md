@@ -127,8 +127,8 @@ review_required --submit--> pending_approval --approve--> approved
 
 ## Not implemented yet
 
-- Outbox dispatch, signed webhooks and workflow execution tracking (Phase 4).
-- Assignment of specific reviewers/approvers and an approvals queue UI (tasks 3.7–3.8).
+- Assignment of specific reviewers/approvers.
 - Blocking approval on validation errors; findings currently inform the reviewer but do not gate
   the decision.
-- A read API for approval history (the activity UI arrives later).
+- A dedicated read API for the approval history table; decisions currently appear in the activity
+  timeline.

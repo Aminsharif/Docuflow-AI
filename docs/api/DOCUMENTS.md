@@ -224,9 +224,7 @@ belongs to deterministic validation (Phase 3), where it will be a review warning
 
 ## Not implemented yet
 
-- Deterministic validation, review and approval of extracted invoices.
-- Duplicate candidate warnings, antivirus scanning, image dimension limits.
-- Upload/read/review UI in the web app.
-- Audit-log entries for document reads, downloads and processing.
+- Antivirus scanning and image-dimension limits.
+- Audit-log entries for document reads, downloads and processing events.
 
 See [`../architecture/STATE_MACHINES.md`](../architecture/STATE_MACHINES.md) for lifecycle rules.

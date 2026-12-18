@@ -47,5 +47,6 @@ npm run test:n8n
 - Distributed n8n-side dedup (workflow static data is per instance).
 - Callback timeout reaper for executions that never report.
 
-Browser E2E coverage is documented in [`../testing/E2E.md`](../testing/E2E.md); upload,
-automation and execution-history setup still uses the API because those screens do not exist yet.
+Browser E2E coverage is documented in [`../testing/E2E.md`](../testing/E2E.md); some setup and the
+automation execution-retry path still use API helpers even where the corresponding screens now
+exist.

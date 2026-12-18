@@ -44,14 +44,14 @@ or external-action decisions.
 | 1 | Cross-tenant data exposure | Organization-scoped dependencies; every org/document query scoped by membership; cross-org resources return `404`; unique org/member constraints; 41-case automated cross-tenant/IDOR matrix | App-level scoping only; no PostgreSQL row-level security. The matrix covers every current route (task 5.3). |
 | 2 | Malicious file upload | Extension + declared MIME + magic-byte checks; 10 MB and 25-page limits; random private keys; PyMuPDF parsing in a worker thread; no public bucket | No malware scanner, parser sandbox or image-dimension limits. Must be closed before arbitrary public demo uploads (5.2/5.4/5.8). |
 | 3 | Prompt injection in documents | Explicit extraction-only system prompts; document text delimited and labelled untrusted; no tools/functions; Pydantic schema validation; AI never approves or triggers actions; fixtures include prompt-injection text | Provider/model behavior can still be manipulated; no live red-team result yet. Task 5.5 harness is implemented; live evaluation is manual. |
-| 4 | Webhook spoofing/replay | HMAC-SHA256 over version/timestamp/raw body; constant-time verification; ±300 s replay window; stable event IDs; duplicate callback idempotency; authenticated callback route outside CSRF | No separate callback secret/rotation overlap; n8n dedup uses static data and can race. Tasks 4.4/4.5/4.7; rotation remains future work. |
+| 4 | Webhook spoofing/replay | HMAC-SHA256 over version/timestamp/raw body; constant-time verification; ±300 s replay window; stable event IDs; duplicate callback idempotency; authenticated callback route outside CSRF; n8n verification accepts an optional previous signing secret during rotation | No separate callback secret; API-side integration-secret rotation/rewrap is not implemented; n8n dedup uses static data and can race. |
 | 5 | Credential leakage | Secrets only server-side; integration config AES-GCM encrypted; masked API responses; JSON log allowlist; httpx request logging suppressed; `.env` git-ignored | Key rotation/rewrap not implemented; no external secrets manager integration. |
 | 6 | Brute force/abuse | PostgreSQL-backed shared fixed-window limits for login, registration, upload (user + organization quota), process, revalidate, review, integration management, execution retry, callbacks and demo creation; per-demo action quotas; `429` with `Retry-After`; hashed counter keys | Fixed-window boundary bursts and trusted-proxy IP handling remain. |
 | 7 | Data loss | PostgreSQL transactions; object storage writes before commit with best-effort cleanup; outbox/execution records persisted; authorized deletion removes rows and objects; optional age-based document retention | No encrypted off-server backups or restore drill (6.3); no audit/outbox automatic pruning. |
 | 8 | Session theft / CSRF | Opaque server-side sessions; HttpOnly session cookie; Secure in production; SameSite=Lax; double-submit CSRF on unsafe API routes; session revocation/logout-all | No device management, MFA or anomaly detection. ADR-0002 scope. |
 | 9 | SSRF via integration test/dispatch | Production requires HTTPS and rejects literal private/loopback IPs; URL credentials rejected; timeouts; no redirects | Hostname DNS rebinding/internal-host resolution is not blocked; no outbound allowlist. Tighten before untrusted integration administration (5.2). |
 | 10 | Unauthorized approval / bypass | `documents.decide` enforced in route dependency and service; document row lock + version checks; submit/decide permission split; callbacks only update `workflow_executions`; approval/outbox atomic | Owner/Admin can decide by design; no separation-of-duties policy yet. Reviewer/approver assignment is not implemented. |
-| 11 | AI or automation mutates approval | AI path has no approval code; callbacks cannot touch documents/approvals; automation failure leaves approval unchanged | Integration/credential compromise could send events elsewhere; outbound allowlist and HMAC rotation remain future. |
+| 11 | AI or automation mutates approval | AI path has no approval code; callbacks cannot touch documents/approvals; automation failure leaves approval unchanged | Integration/credential compromise could send events elsewhere; outbound allowlist and API-side HMAC rotation remain future work. |
 | 12 | Log/data leakage | Structured JSON allowlist; no document text/provider raw output in logs; sanitized errors; callback summaries allowlisted; no stack traces to clients | Third-party AI/OCR provider retention/training terms are not yet documented (5.8). |
 | 13 | Supply-chain/dependency risk | Lockfiles (`uv.lock`, `package-lock.json`); pinned versions; mocked provider tests; `pip-audit` and `npm audit` clean at implementation time; high-confidence tracked-file secret scan in CI | No automated dependency-update bot, SBOM, container scan or git-history secret scan. |
 | 14 | Demo misuse / real side effects (master §14) | Isolated demo user + organization per session; prepared fictional fixtures; uploads, extra organization creation, live processing and integration configuration blocked in code; per-action quotas; approval automation is simulated without HTTP; expiry and worker cleanup | Demo cleanup is periodic rather than immediate; cleanup failures are logged but not alerted. No public deployment yet. |
@@ -185,7 +185,9 @@ executions. Approval automation is simulated without HTTP. See `docs/architectur
 
 - API responses expose only masked webhook paths and fixed secret indicators.
 - `httpx` request logging is suppressed to avoid webhook path leakage.
-- Secret rotation/overlap windows are not implemented for integration keys or webhook secrets.
+- The n8n verification workflow accepts an optional previous signing secret during rotation. API-side
+  integration-secret rotation/rewrap, rotation scheduling and a separate callback secret are not
+  implemented.
 
 ## Logging and error handling
 
@@ -216,7 +218,7 @@ Security-relevant automated coverage:
 
 | Area | Test files |
 |---|---|
-| Auth, CSRF, sessions, rate limits | `test_auth.py`, `test_errors.py`, `test_permissions.py` |
+| Auth, CSRF, sessions, rate limits | `test_auth.py`, `test_errors.py`, `test_permissions.py`; browser session lifecycle in `e2e/session-lifecycle.spec.ts` |
 | Cross-tenant documents/downloads | `test_uploads.py`, `test_document_reads.py` |
 | Cross-tenant/IDOR matrix (all current routes, mixed paths, lists, roles, callback) | `test_tenant_isolation.py` |
 | Demo isolation, quotas, expiry, cleanup and simulated automation | `test_demo.py` |
@@ -226,7 +228,7 @@ Security-relevant automated coverage:
 | AI extraction evaluation harness | `test_evaluation.py`; `evaluation/` fixtures and mock run |
 | Dependency and secret scanning | `pip-audit`, `npm audit`, `test_secret_scan.py`, `scripts/secret_scan.py` |
 | Document deletion, retention and cascade behaviour | `test_document_deletion.py` |
-| n8n signature/dedup logic | `n8n/tests/wf-01-verification.test.mjs` |
+| n8n signature/dedup logic | `n8n/tests/*.test.mjs` (currently a local test command, not a CI gate) |
 | Browser end-to-end flows | `e2e/*.spec.ts`, `playwright.config.ts` |
 
 Run:
@@ -244,7 +246,7 @@ cd ../.. && npm test && npm run test:n8n
 4. No organization/account self-service deletion, automatic audit pruning or configured production privacy contact.
 5. No encrypted backups/restore drill.
 6. DNS-rebinding/SSRF hardening for integration URLs.
-7. Webhook/integration secret rotation overlap.
+7. API-side integration-secret rotation/rewrap; n8n-side previous-secret verification overlap exists.
 8. No automated dependency-update bot, SBOM/container scanning or git-history secret scan.
 9. No live AI accuracy or red-team result; only mock harness validation exists.
 
@@ -257,7 +259,7 @@ cd ../.. && npm test && npm run test:n8n
 | Cross-tenant test evidence review | Implementation agent | 2026-12-10 | Complete: 41-case matrix across all current routes |
 | Demo isolation and cleanup review | Implementation agent | 2026-12-11 | Complete: isolated sessions, quotas, blocked actions, simulated automation and cleanup tests |
 | AI evaluation harness review | Implementation agent | 2026-12-11 | Complete: 60 synthetic fixtures, mock CI run and versioned results; no live accuracy claim |
-| Browser E2E review | Implementation agent | 2026-12-11 | Complete: 7 Playwright flows including cross-tenant denial and demo expiry |
+| Browser E2E review | Implementation agent | 2026-12-18 | Complete: 15 Playwright tests including organization switching, session lifecycle, cross-tenant denial and demo expiry (latest local run passed) |
 | Dependency and secret scan review | Implementation agent | 2026-12-11 | Complete: no known vulnerabilities or tracked-file secrets; CI gates added |
 | Retention, deletion and privacy review | Implementation agent | 2026-12-11 | Complete: document deletion, optional retention cleanup, retention policy and privacy notice; organization deletion remains future work |
 | Product-owner security acceptance | Pending | — | Required before any public deployment |

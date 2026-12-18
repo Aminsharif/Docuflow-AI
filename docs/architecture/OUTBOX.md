@@ -139,7 +139,6 @@ created here.
 
 ## Not implemented yet
 
-- n8n sandbox workflow and authenticated callbacks (tasks 4.4–4.5).
-- Execution history API/UI (task 4.6).
-- Secret rotation overlap windows for webhook signing.
+- API-side signing-secret rotation; the n8n verification workflow accepts an optional previous
+  secret during rotation.
 - Retention/pruning for old outbox events and audit rows.

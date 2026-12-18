@@ -3,10 +3,15 @@
 | Field | Value |
 |---|---|
 | Date | 2026-12-09 |
-| Status | Proposed — pending human approval |
+| Status | Active — Phases 1–4 implemented; Phase 5 hardening/QA partial; Phase 6 gated |
 | Baseline | `docs/MASTER_PLAN.md` v1.0 |
 | Audit | `docs/REPOSITORY_AUDIT.md` |
 | Architecture decisions | `docs/adr/` |
+
+> The progress log below is a historical record of implementation through 2026-12-11. It is not
+> the current acceptance report. Current open work is tracked in
+> [`RECOVERY_PLAN.md`](RECOVERY_PLAN.md); configure/test status and known gaps are in
+> [`testing/CI.md`](testing/CI.md) and [`testing/E2E.md`](testing/E2E.md).
 
 This plan translates the master plan's Phases 1–7 into small, reviewable tasks. It does not
 change product scope. Every task is expected to land as a coherent change with tests and
@@ -368,7 +373,7 @@ task 1.3 needs a PostgreSQL role able to create `docuflow_dev` and `docuflow_tes
 | 2026-12-09 | 1.6 Frontend scaffold | Complete | Next.js 16 + Tailwind 4 + shadcn-style UI, auth pages, app shell, org switcher, session/org providers, typed API client, 8 Vitest/RTL tests, lint/typecheck/build clean |
 | 2026-12-09 | 1.7 Local developer workflow | Complete | Docker Compose (Postgres 18, API, worker, web) with healthchecks, auto-migrations, test DB init, volumes, generated local env file; verified stack and proxied auth flow; Makefile targets documented; 51 backend + 8 frontend tests |
 | 2026-12-09 | 1.8 Typed API client | Complete | OpenAPI export script, committed schema snapshot, `openapi-typescript` generated types, curated `@docuflow/api-client` (CSRF/errors), web migrated to the package, 6 client tests + 8 web tests |
-| 2026-12-10 | 1.9 CI baseline | Complete | GitHub Actions: backend (Postgres 18 service, Ruff, mypy, Pytest, Alembic check), frontend (lint, typecheck, tests, build), OpenAPI/client drift check; workflow validated locally but not yet run on GitHub |
+| 2026-12-10 | 1.9 CI baseline | Complete | GitHub Actions: backend (Postgres 18 service, Ruff, mypy, Pytest, Alembic check), frontend (lint, typecheck, tests, build), OpenAPI/client drift check; workflow runs on GitHub |
 | 2026-12-10 | 2.1 Object storage abstraction | Complete | Async `ObjectStorage` contract, atomic local adapter, R2/S3 adapter with presigning, safe random keys, production R2 requirement, 24 storage/config tests (75 backend total) |
 | 2026-12-10 | 2.2 Secure upload endpoint | Complete | Org-scoped upload with `documents.upload` RBAC, extension/MIME/magic-byte validation, 10 MB/25-page limits, SHA-256, private random keys, upload rate limits, `documents` migration, 13 upload tests (88 backend total) |
 | 2026-12-10 | 2.3 Document lifecycle and reads | Complete | Legal transition matrix (`failed -> queued` retry extension), version increments, paginated list/status filter, detail, authorized presigned/streamed downloads, read permissions for all roles, 22 new tests (110 backend total) |
@@ -397,8 +402,7 @@ task 1.3 needs a PostgreSQL role able to create `docuflow_dev` and `docuflow_tes
 | 2026-12-10 | 5.3 Cross-tenant and IDOR test matrix | Complete | 41-case matrix covering every org/document route, mixed own-path/foreign-resource IDOR attempts, active-org cookie abuse, list/filter leakage, viewer/reviewer/approver role denials and a cross-tenant callback rejection; `docs/testing/TENANT_ISOLATION.md` (421 backend total) |
 | 2026-12-11 | 5.4 Demo mode | Complete | Isolated demo user/organization per session with hashed token, 60-minute expiry and per-action quotas; three prepared fictional fixtures; uploads, extra organizations, live processing and integration configuration blocked in code; approval automation simulated without HTTP; worker cleanup deletes rows and objects; `/demo` entry page and sandbox banner; 8 new backend + 1 client test (429 backend, 25 web, 15 client) |
 | 2026-12-11 | 5.5 AI evaluation harness | Complete | `evaluation/` package with 60 deterministic fictional fixtures, versioned fixture schema, mock replay provider for CI, optional live OpenAI mode, schema/field/line-item/latency/cost metrics, per-field results and committed mock validation result; 5 new tests (434 backend, 25 web, 15 client) |
-| 2026-12-11 | 5.6 E2E suite | Complete | Playwright + Chromium suite with combined API/worker and deterministic OpenAI/webhook stub; browser coverage for auth, org creation, review/edit/submit/approve, reject, processing retry, automation retry, cross-tenant denial, demo fixtures and demo expiry; 7 E2E tests passing in 2.6m; CI E2E job and artifacts |
+| 2026-12-11 | 5.6 E2E suite | Complete | Playwright + Chromium suite with combined API/worker and deterministic OpenAI/webhook stub; initial browser coverage for auth, org creation, review/edit/submit/approve, reject, processing retry, automation retry, cross-tenant denial, demo fixtures and demo expiry; CI E2E job and artifacts. The suite has since expanded; see [`testing/E2E.md`](testing/E2E.md). |
 | 2026-12-11 | 5.7 Dependency and secret scanning | Complete | `pip-audit` 0 known vulnerabilities; `npm audit` 0 vulnerabilities across 601 dependencies; high-confidence tracked-file secret scanner with unit tests and CI gates; triage documented in `docs/security/DEPENDENCY_SECURITY.md` (3 scanner tests; 437 backend total) |
 | 2026-12-11 | 5.8 Retention, deletion and privacy docs | Complete | Authorized `documents.delete` endpoint with object/row cascade and audit; optional age-based retention worker; privacy notice and retention policy covering AI/OCR, storage, n8n and backups; 5 deletion tests, 3 cross-tenant role cases and 1 client test (442 backend, 16 client); `.env.example` retention settings |
 | - | 6.1 Production images | Next | Multi-stage Dockerfiles, non-root users, pinned bases, healthchecks and no build secrets |
-

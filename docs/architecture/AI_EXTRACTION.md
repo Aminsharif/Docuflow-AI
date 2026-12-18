@@ -90,7 +90,7 @@ PDF page limits. All provider tests use mocked transports.
 
 ## Not implemented yet
 
-- Provider confidence/evidence fields, evaluations and cost metering.
-- Live provider integration and prompt/model tuning.
+- Provider confidence/evidence fields, live-provider evaluations and cost metering.
+- A verified live-provider run and prompt/model tuning.
 - OCR batching, image dimension limits, malware scanning.
 - Heartbeats/cost caps during long provider calls.

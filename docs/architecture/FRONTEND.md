@@ -1,7 +1,8 @@
 # Frontend Architecture (Next.js)
 
-Phase 3.7 adds the document list and document detail review screen. It builds on the Phase 1.6
-scaffold: authentication, an organization switcher and a dashboard.
+This document describes the current Next.js frontend. The initial Phase 1.6 scaffold
+(authentication, organization switcher and dashboard) and Phase 3.7 review screen have since been
+extended with upload, approvals, activity, automation, session-expiry handling and settings.
 
 ## Stack
 
@@ -19,20 +20,23 @@ scaffold: authentication, an organization switcher and a dashboard.
 ```text
 apps/web/
   app/
-    (auth)/login, (auth)/register, (auth)/layout.tsx
-    (app)/dashboard, (app)/documents, (app)/documents/[documentId],
-    (app)/approvals, (app)/activity, (app)/layout.tsx
+    (auth)/login, register, forgot-password, reset-password, verify-email,
+           accept-invitation, demo, layout.tsx
+    (app)/dashboard, documents, documents/[documentId], approvals, activity,
+          automation, automation/executions, help, settings/*, layout.tsx
     layout.tsx, page.tsx, globals.css
   components/
     activity/        audit timeline
     approvals/       decision queue cards
-    auth/            login/register forms (presentational + submit callback)
-    documents/       status badge, invoice editor, actions, validation, history
+    auth/            login/register/recovery/verification forms
+    documents/       upload, status badge, invoice editor, actions, validation, history
+    invitations/     invitation acceptance
     layout/          app shell and organization switcher
     organizations/   create-organization form
     providers/       session and organization contexts
     ui/              button, input, label, card, alert, badge, select, textarea, spinner
   lib/api/           client singleton + type re-exports
+  lib/navigation.ts  safe login-return and redirect helpers
   tests/             component tests and Vitest setup
 
 packages/api-client/
@@ -46,8 +50,8 @@ packages/api-client/
 
 - `/` redirects to `/dashboard`.
 - `(auth)` routes render a split brand/form layout without the app shell.
-- `(app)` routes are wrapped in `AppShell`, which redirects unauthenticated users to `/login`
-  and shows a retry state if the API is unreachable.
+- `(app)` routes are wrapped in `AppShell`, which redirects unauthenticated users to
+  `/login?next=…` and shows a retry state if the API is unreachable.
 - **The client guard is only a UX measure.** The API remains the authorization authority; every
   request is checked server-side. Never treat hidden UI as a security control.
 
@@ -57,10 +61,16 @@ packages/api-client/
 2. The API client (`packages/api-client`, generated from OpenAPI) sends
    `credentials: "same-origin"` and uses the Next rewrite `/api/*` → `API_ORIGIN` so cookies are
    first-party.
-3. For POST/PATCH/DELETE, the client first calls `GET /api/v1/auth/csrf`, reads the
+3. For POST/PATCH/PUT/DELETE, the client first calls `GET /api/v1/auth/csrf`, reads the
    `docuflow_csrf` cookie, and sends it as `X-CSRF-Token`.
-4. Login/registration call the API, refresh the session, and navigate to `/dashboard`.
-5. Logout revokes the server session, clears cookies, and returns to `/login`.
+4. Login/registration call the API and refresh the session. Registration navigates to `/dashboard`;
+   login returns to a validated same-origin `next` path when one was supplied, otherwise
+   `/dashboard`.
+5. Logout revokes the server session, clears cookies, and returns to `/login`. Logout-all revokes
+   every session through one provider action and clears local state once.
+6. When an authenticated API request returns `401`, the API client notifies the session layer;
+   `SessionProvider` clears the user and redirects to `/login?next=…`. A 401 while no user is
+   signed in (for example, a failed login) does not trigger this redirect.
 
 The CSRF cookie is intentionally readable by JavaScript (double-submit pattern). The session
 cookie is HttpOnly and is never read by the client.
@@ -75,12 +85,15 @@ cookie is HttpOnly and is never read by the client.
 - exposes `selectOrganization` and `createOrganization`.
 
 Switching is a `POST /organizations/{id}/switch`; the API re-validates membership and sets the
-`docuflow_org` cookie. The cookie is a UI hint and is never trusted for authorization.
+`docuflow_org` cookie. The cookie is a UI hint and is never trusted for authorization. The
+tenant-scoped page subtree is keyed by the active organization ID, so switching remounts pages and
+clears upload queues, forms, filters and pagination before the new tenant's data is fetched.
 
 ## Documents
 
-`/documents` lists up to 50 documents for the active organization with an optional status filter
-and links to the detail page. The list is client-rendered through the typed API client.
+`/documents` lists documents for the active organization in pages of 20, with search, status and
+date filters and links to the detail page. The list is client-rendered through the typed API
+client.
 
 `/documents/[documentId]` loads, in parallel after the document:
 
@@ -102,15 +115,16 @@ The page shows:
   revalidate action for permitted roles.
 - **Processing history:** extraction provider/model, page count, times and sanitized errors.
 
-After a save or review action the page refreshes the invoice, validation and history. Mutations
-always go through the API; hiding a button is not treated as authorization.
+Saving refreshes the invoice and validation. Review actions refresh the document plus the related
+invoice, validation, extraction history and download URL. Mutations always go through the API;
+the state of hidden buttons is not treated as authorization.
 
 ## Approvals queue
 
 `/approvals` is available to Owner, Admin and Approver. It lists documents for the active
 organization with status, search, pagination and oldest-first pending ordering. Each card shows the
 vendor, invoice number and total, links to the review page, and supports approve/reject with an
-optional comment. A stale version shows the API error and refreshes the queue.
+optional comment. A stale version shows the API error; the queue is not refreshed automatically.
 
 ## Activity
 
@@ -139,13 +153,12 @@ npm run build --workspace @docuflow/web
 npm run test --workspace @docuflow/api-client
 ```
 
-Implemented component tests: button interaction/disabled state, login form submission and API
-error display/validation messaging, organization switcher selection/empty state, invoice editor
-save/conflict/read-only states, validation panel counts/revalidate, document action role/state
-gating, approvals queue decisions/empty/error states, and activity timeline rendering. The API
-client package adds twelve tests for CSRF bootstrapping, error envelopes, 204 responses, network
-failures, document filters, invoice PATCH, review decisions, extraction history, approvals filters
-and audit filters.
+As of 2026-12-18 there are 39 web tests and 19 API-client tests. Web coverage includes UI
+primitives, login/recovery forms, upload queue, invoice editor, validation panel, role/state
+gating, approval queue, activity timeline, organization switcher, session-provider logout/401
+behavior and navigation return-path validation. The client package covers CSRF bootstrapping,
+error envelopes, 401 notification, 204 responses, network failures, document/review/integration
+operations, filters and audit calls.
 
 ## Configuration
 
@@ -162,12 +175,12 @@ Next reads `.env*` from `apps/web`, not the repository root.
 ## Known limitations
 
 - No server-side session guard or server-rendered data fetching; pages hydrate client-side.
-- Playwright E2E coverage exists, but it uses API setup for screens that do not exist yet.
-- Automation navigation remains a disabled placeholder; execution history has no UI yet.
-- There is no upload UI yet; documents are uploaded through the API.
+- Playwright E2E coverage exists, but some setup and the automation execution-retry path still use
+  API helpers (see [`../testing/E2E.md`](../testing/E2E.md)).
 - Document pages do not poll; users refresh manually after queued processing.
-- Activity covers review actions only, not field edits.
+- Activity shows audit events with filters for review actions and workflow retries; it does not
+  expose the field-level invoice change history.
 - No dark mode, internationalisation, or offline behaviour.
-- The API contract is generated from FastAPI/OpenAPI into `packages/api-client`; committed
-  generated files can drift until the CI check in task 1.9.
+- The API contract is generated from FastAPI/OpenAPI into `packages/api-client`; CI's contract job
+  fails when committed generated files drift.
 - Source preview depends on browser PDF support and the configured storage adapter.

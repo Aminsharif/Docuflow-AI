@@ -2,6 +2,9 @@
 
 `.github/workflows/ci.yml` runs on pushes to `main`, pull requests and manual dispatch.
 
+This document describes the configured checks. It is not a statement that the latest run passed:
+use the CI badge or the GitHub Actions run for the current result.
+
 ## Jobs
 
 | Job | What it verifies |
@@ -69,6 +72,9 @@ npm run build --workspace @docuflow/web
 npx playwright install chromium
 npx playwright test
 
+# n8n verification scripts (currently manual; not a CI gate)
+npm run test:n8n
+
 # contract
 cd apps/api && uv run python -m scripts.export_openapi && cd ../..
 npm run generate:api
@@ -82,5 +88,6 @@ git diff --exit-code -- packages/api-client/openapi.json \
 - No automated dependency-update bot, SBOM/container scanning or git-history secret scan.
 - No Docker image build or Compose smoke test in CI.
 - No deployment job; staging remains a manual, approved step (Phase 6).
-- The workflow has not yet run on GitHub from this local session; it was validated structurally
-  and all referenced commands were run locally.
+- n8n workflow verification tests (`npm run test:n8n`) are not currently a CI gate.
+- Web Prettier formatting is not a CI gate.
+- The E2E suite is serial and includes a 65-second demo-expiry wait.

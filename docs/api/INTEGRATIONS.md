@@ -84,7 +84,9 @@ verify every request. It does not include invoice data or document content. It h
 
 ## Not implemented yet
 
-- Integration UI.
-- Webhook signing, retries and dispatch (tasks 4.2–4.3).
-- Secret rotation overlap windows and key rotation (planned; current key change requires re-entry).
-- Multiple integration types, callback secrets and execution history.
+- A separate callback secret.
+- API-side key rotation/rewrap and a rotation-overlap workflow for stored integration secrets.
+  (The n8n verification workflow does accept an optional previous signing secret during rotation.)
+- Audit-log entries for integration changes.
+- Multiple concurrent active integrations or per-event routing; a successful connection test
+  disables other active integrations.

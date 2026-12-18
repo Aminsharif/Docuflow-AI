@@ -14,8 +14,9 @@ port 5432.
    cp .env.compose.example .env.compose
    ```
 
-2. Fill in `POSTGRES_PASSWORD` (URL-safe) and `APP_SECRET_KEY` (for example
-   `openssl rand -hex 32`). Never commit `.env.compose`.
+2. Fill in `POSTGRES_PASSWORD` (URL-safe), `APP_SECRET_KEY` (for example
+   `openssl rand -hex 32`) and `INTEGRATION_ENCRYPTION_KEY` (needed before configuring
+   integrations). Never commit `.env.compose`.
 
 3. Start everything:
 
@@ -91,7 +92,7 @@ Node 24 + npm, and the host PostgreSQL 18 setup described in `docs/architecture/
 ```bash
 # dependencies
 npm ci
-cd apps/api && uv sync && cd ../..
+cd apps/api && uv sync --frozen && cd ../..
 
 # API
 cd apps/api

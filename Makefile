@@ -27,7 +27,7 @@ help: ## Show available targets
 
 install: ## Install locked backend and frontend dependencies
 	npm ci
-	cd $(API_DIR) && uv sync
+	cd $(API_DIR) && uv sync --frozen
 
 check-compose-env: ## Verify .env.compose exists before running Compose
 	@test -f $(COMPOSE_ENV_FILE) || \

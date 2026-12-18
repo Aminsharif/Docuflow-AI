@@ -28,7 +28,8 @@ npm run typecheck --workspace @docuflow/api-client
 | `packages/api-client/src/index.ts` | Public exports |
 
 The generated files are committed so CI and the web build do not need Python or a running API.
-Regenerate and commit them whenever an API schema changes. Task 1.9 can add a CI drift check.
+Regenerate and commit them whenever an API schema changes. The CI contract job fails when the
+committed snapshot or generated types are stale.
 
 ## Public surface
 
@@ -73,13 +74,14 @@ const integrations = await api.integrations.list(created.id);
 | `baseUrl` | `/api/v1` | API base path (same-origin proxy) |
 | `csrfCookieName` | `docuflow_csrf` | Double-submit cookie name |
 | `fetchImpl` | global `fetch` | Injectable fetch for tests/runtimes |
+| `onUnauthorized` | — | Called for any 401 response so the app can clear state and redirect to login |
 
 Methods throw `ApiError` (`status`, `code`, `details`, `requestId`) for non-2xx responses and
 network failures. `getErrorMessage` maps 422 to a safe generic message.
 
 ## CSRF and cookies
 
-Every POST/PATCH/DELETE first calls `GET /auth/csrf`, reads the CSRF cookie, and sends
+Every POST/PATCH/PUT/DELETE first calls `GET /auth/csrf`, reads the CSRF cookie, and sends
 `X-CSRF-Token`. Requests use `credentials: "same-origin"`. The session cookie is HttpOnly and is
 never touched by JavaScript.
 
@@ -101,14 +103,12 @@ npm run test --workspace @docuflow/api-client
 ```
 
 Covered: current-user request, CSRF bootstrap and header injection, error-envelope mapping,
-204 handling, validation messaging, network-failure mapping, list filters, invoice PATCH,
-review decisions, extraction history, approvals filters, audit filters, integration creation and
-execution retry.
+401 notification, 204 handling, validation messaging, network-failure mapping, list filters,
+invoice PATCH, review decisions, extraction history, approvals filters, audit filters, integration
+creation and execution retry.
 
 ## Known limitations
 
 - Types are compile-time only; responses are not runtime-validated.
-- Pagination helpers and member-listing methods are not wrapped yet; add them when the UI needs
-  them.
-- No automatic CI check that committed generated files match the current schema (planned 1.9).
+- The CI contract job fails when committed generated files do not match the current schema.
 - The client targets browsers and same-origin cookies; it is not a server-side service client.

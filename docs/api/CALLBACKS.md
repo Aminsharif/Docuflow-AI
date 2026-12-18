@@ -72,7 +72,6 @@ The dispatcher creates/updates the execution when it sends an event. A 2xx deliv
 
 ## Not implemented yet
 
-- Execution history read API and manual retry (task 4.6).
 - Automatic `timed_out` reaper for executions that never callback.
-- Callback rate limiting and IP allowlists.
+- Callback IP allowlists.
 - Distributed n8n-side deduplication (workflow static data is used for the sandbox).

@@ -90,5 +90,5 @@ curl -X POST -b cookies.txt \
 
 - Validation history; only the latest findings are kept.
 - `validated_at` metadata (there is no validation-run header table in Release 1).
-- Edit-triggered revalidation and approval gating (tasks 3.3–3.5).
+- Approval gating on validation findings.
 - Pagination separate from the persistence cap.

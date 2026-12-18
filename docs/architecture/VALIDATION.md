@@ -167,5 +167,5 @@ uv run pytest tests/test_validation.py tests/test_validation_persistence.py \
 
 - Organization policy overrides beyond `validation_tolerance`.
 - Validation history and `validated_at` metadata (only current findings are stored).
-- Review UI presentation and approval blocking rules (3.4–3.5).
+- Approval gating on validation findings.
 - Duplicate lookup is bounded to the 200 most recent organization invoices.

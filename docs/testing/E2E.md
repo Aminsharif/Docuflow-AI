@@ -1,7 +1,7 @@
 # End-to-End Test Suite
 
-- **Status:** Implemented and passing
-- **Date:** 2026-12-11
+- **Status:** Implemented; latest documented local run passed (see below)
+- **Date:** 2026-12-18
 - **Task:** Phase 5.6
 - **Framework:** Playwright + Chromium
 - **Location:** `e2e/` and `playwright.config.ts`
@@ -20,7 +20,8 @@ test-only OpenAI/webhook stub and synthetic PDFs. No live provider or external w
 | Next.js production build | `3100` | Browser application |
 
 The API database comes from `E2E_DATABASE_URL`, `TEST_DATABASE_URL` or `DATABASE_URL`. The test
-config applies Alembic migrations before starting the API.
+config applies Alembic migrations before starting the API. Use a dedicated test database: because
+the fallback can select `DATABASE_URL`, do not point this suite at a database you care about.
 
 Test-only settings:
 
@@ -33,27 +34,28 @@ Test-only settings:
 
 ## UI versus API setup
 
-The current UI does not yet contain:
+The suite exercises the real Next.js UI, FastAPI service, worker and PostgreSQL database. Browser
+actions cover registration/login, organization creation and switching, upload, review/edit, submit,
+approve/reject, processing retry, logout-all, expired-session redirect, tenant denial, demo flows
+and filter/pagination resets.
 
-- an upload screen;
-- an automation or execution-history screen;
-- an integration configuration screen.
-
-Therefore the E2E suite uses real browser actions for screens that exist, and API setup for upload,
-processing and automation. This boundary is deliberate and must be removed as those screens are
-implemented.
+Some setup and assertions deliberately use the real API through `page.request` — for example,
+creating additional organizations or documents, uploading fixtures for tests focused on other
+screens, and preparing approval or integration state. This keeps scenarios isolated. It also means
+the automation-failure scenario's execution retry is currently API-driven, even though the
+integration and execution-history screens exist; a fully browser-driven automation journey remains
+future coverage.
 
 ## Covered flows
 
 | Test file | Browser coverage | API-assisted setup |
 |---|---|---|
-| `auth-approval.spec.ts` | Register, logout, login, organization creation, document review, invoice edit, submit, approvals queue approve, activity timeline | Upload |
-| `auth-approval.spec.ts` | Document detail reject | Upload/processing |
-| `failures.spec.ts` | Processing failure and retry button | Upload |
-| `failures.spec.ts` | Automation failure and manual execution retry | Upload, integration, approval |
-| `security-demo.spec.ts` | Cross-tenant document denial | Second tenant and document |
-| `security-demo.spec.ts` | Public demo entry, banner and three fixtures | None |
-| `security-demo.spec.ts` | Demo expiry redirects to login | None |
+| `auth-approval.spec.ts` | Register, logout, login, organization creation, document review, invoice edit, submit, approvals-queue approve, rejection from the detail screen, activity timeline | Upload and processing |
+| `failures.spec.ts` | Processing failure notice and Retry-processing button; manual execution retry is driven through API helpers | Upload, integration, approval, execution polling/retry |
+| `organization-switch.spec.ts` | Queued uploads cleared; organization settings reload/save; document filters and pagination reset; filters reset on approvals, activity and execution history | Organization and document creation |
+| `security-demo.spec.ts` | Cross-tenant document denial; public demo entry/banner/fixtures; demo expiry redirect | Second tenant/document creation |
+| `session-lifecycle.spec.ts` | Logout-all; expired-session global redirect and return to the original page | User/organization setup |
+| `upload.spec.ts` | Invoice upload from the documents screen | None |
 
 ## Commands
 
@@ -84,21 +86,14 @@ npx playwright test --headed
 Playwright writes traces, screenshots and video only on failure under `test-results/`. The HTML
 report is written to `playwright-report/` and is git-ignored.
 
-## Result at implementation time
+## Latest documented local result
 
 ```text
-7 passed (2.6m)
+15 passed (2.3m)
 ```
 
-Including:
-
-- approval browser flow;
-- reject browser flow;
-- processing failure + retry;
-- automation failure + manual retry;
-- cross-tenant denial;
-- demo fixtures/banner;
-- demo expiry.
+Recorded on 2026-12-18. Hosted CI runs the same suite; check the current Actions run for the
+authoritative pass/fail state.
 
 ## CI
 
@@ -112,7 +107,8 @@ The `E2E` job:
 
 ## Limitations
 
-- Upload/processing/automation setup uses the API because those screens do not exist yet.
+- Some setup and the automation execution-retry path still use API helpers; a fully browser-driven
+  automation journey is not covered yet.
 - The demo expiry test waits 65 seconds for the one-minute session to expire.
 - The stub provider returns fixed fictional extraction data; this is not an AI accuracy test.
 - The webhook stub does not send an authenticated callback, so a successful manual retry is expected

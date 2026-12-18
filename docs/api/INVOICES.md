@@ -134,7 +134,7 @@ replaces the stored `validation_results`. Clients should fetch
 
 ## Not implemented yet
 
-- An API to page through `field_changes` (the audit/activity UI arrives later).
-- Approval snapshotting and locking after approval (tasks 3.5–3.6).
+- An API to page through `field_changes`; field-level change history is stored but not exposed
+  through a read endpoint.
 - Assignment of specific reviewers/approvers.
 - Restoring a previous invoice version.

@@ -71,8 +71,8 @@ update require manage. All queries are scoped by the organization in the path.
 
 ## Not implemented yet
 
-- Outbox dispatch and HMAC-signed delivery (4.2–4.3).
-- n8n sandbox workflow and callbacks (4.4–4.5).
-- Key rotation/rewrap and secret overlap windows.
+- Key rotation/rewrap and a rotation-overlap workflow in the API; the n8n verification workflow
+  accepts an optional previous signing secret during rotation.
 - Non-n8n integration types.
 - Audit log entries for integration changes.
+- Multiple concurrent active integrations or per-event routing.
