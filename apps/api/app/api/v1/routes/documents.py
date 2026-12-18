@@ -16,6 +16,7 @@ from fastapi import (
     UploadFile,
     status,
 )
+from sqlalchemy import select
 
 from app.api.deps import (
     CurrentAuth,
@@ -174,10 +175,12 @@ async def get_document(context: DocumentRead) -> DocumentResponse:
 
 @router.delete(
     "/documents/{document_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Delete a document, its dependent rows and stored object",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_class=Response,
+    summary="Request deletion of a document and its stored object",
 )
 async def delete_document(
+    request: Request,
     context: DocumentDelete,
     session: DbSession,
     storage: StorageDep,
@@ -188,14 +191,22 @@ async def delete_document(
             "Deleting demo fixtures is disabled.",
             status_code=403,
         )
-    await DocumentDeletionService(session, storage).delete(
-        context.document,
-        actor=context.user,
+    queue = cast(JobQueue | None, request.app.state.job_queue)
+    if queue is None:
+        raise AppError(
+            "queue_unavailable",
+            "The processing queue is not configured.",
+            status_code=503,
+        )
+    await DocumentDeletionService(session, storage).request_deletion(
+        context.document.id,
         organization_id=context.organization.id,
+        actor=context.user,
         request_id=get_request_id(),
         reason="user",
+        job_queue=queue,
     )
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    return Response(status_code=status.HTTP_202_ACCEPTED)
 
 
 async def _queue_for_processing(
@@ -215,14 +226,6 @@ async def _queue_for_processing(
         window_seconds=settings.process_rate_limit_window_seconds,
     )
 
-    current = DocumentStatus(document.status)
-    if current not in allowed:
-        raise AppError(
-            "invalid_transition",
-            f"A document in state {current.value} cannot be queued for processing.",
-            status_code=409,
-        )
-
     queue = cast(JobQueue | None, request.app.state.job_queue)
     if queue is None:
         raise AppError(
@@ -232,6 +235,22 @@ async def _queue_for_processing(
         )
 
     try:
+        locked = await session.scalar(
+            select(Document)
+            .where(Document.id == document.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if locked is None:
+            raise AppError("not_found", "Document not found.", status_code=404)
+        document = locked
+        current = DocumentStatus(document.status)
+        if current not in allowed:
+            raise AppError(
+                "invalid_transition",
+                f"A document in state {current.value} cannot be queued for processing.",
+                status_code=409,
+            )
         ensure_transition(current, DocumentStatus.QUEUED)
     except InvalidDocumentTransition as exc:
         raise AppError("invalid_transition", str(exc), status_code=409) from exc

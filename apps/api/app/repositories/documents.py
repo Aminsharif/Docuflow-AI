@@ -28,7 +28,10 @@ class DocumentRepository:
         date_from: date | None = None,
         date_to: date | None = None,
     ) -> tuple[list[tuple[Document, Invoice | None]], int]:
-        conditions = [Document.organization_id == organization_id]
+        conditions = [
+            Document.organization_id == organization_id,
+            Document.status != DocumentStatus.DELETING.value,
+        ]
         if status is not None:
             conditions.append(Document.status == status.value)
         if search:

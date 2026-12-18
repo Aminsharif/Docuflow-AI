@@ -86,8 +86,8 @@ X-DocuFlow-Callback-Signature: v1=<hex HMAC-SHA256("v1.<timestamp>.<raw_body")>
 The callback endpoint is
 `POST /api/v1/automation/callbacks/n8n`. It is authenticated independently of browser sessions
 and CSRF and updates only the workflow execution record. It cannot change invoice approval state.
-The callback payload includes `execution_id`, `event_id` and `integration_id` from the signed
-envelope data.
+The callback payload includes `execution_id`, `event_id`, `integration_id` and the delivery
+`attempt` from the signed envelope data. The API rejects callbacks from stale attempts.
 
 The same production endpoint accepts `integration.test` connection probes from DocuFlow. They are
 verified with the same signature and timestamp rules as business events; a valid probe returns

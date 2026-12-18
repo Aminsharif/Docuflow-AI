@@ -11,7 +11,13 @@ from sqlalchemy.pool import NullPool
 from tests.document_helpers import create_org, upload_invoice
 from tests.helpers import client_for, execute, register, request_with_csrf, scalar
 
-from app.services.retention import RetentionCleanup
+from app.domain.jobs import DELETE_DOCUMENT_JOB, JobStatus
+from app.jobs.queue import JobQueue
+from app.jobs.registry import JobRegistry
+from app.services.retention import (
+    RetentionCleanup,
+    build_delete_document_handler,
+)
 from app.storage.base import StorageError
 
 BASE = "/api/v1"
@@ -53,6 +59,17 @@ async def _upload(
     uploaded = await upload_invoice(client, organization_id, filename=filename)
     assert uploaded.status_code == 201
     return organization_id, str(uploaded.json()["id"])
+
+
+def _deletion_queue(app: Any, storage: Any = None) -> JobQueue:
+    resolved_storage = storage if storage is not None else app.state.storage
+    registry = JobRegistry({DELETE_DOCUMENT_JOB: build_delete_document_handler(resolved_storage)})
+    return JobQueue(
+        app.state.session_factory,
+        app.state.settings,
+        registry,
+        worker_id="deletion-test",
+    )
 
 
 async def _insert_dependent_rows(
@@ -125,6 +142,47 @@ async def _insert_dependent_rows(
     )
 
 
+async def _insert_active_automation(
+    database_url: str,
+    *,
+    organization_id: str,
+    document_id: str,
+    event_status: str,
+    execution_status: str,
+) -> None:
+    event_id = uuid.uuid4()
+    await execute(
+        database_url,
+        """
+        insert into outbox_events (
+            id, organization_id, aggregate_type, aggregate_id, event_type,
+            payload_json, status, attempts
+        )
+        values (
+            :id, :organization_id, 'document', :document_id,
+            'document.approved', '{}'::jsonb, :status, 1
+        )
+        """,
+        id=event_id,
+        organization_id=uuid.UUID(organization_id),
+        document_id=uuid.UUID(document_id),
+        status=event_status,
+    )
+    await execute(
+        database_url,
+        """
+        insert into workflow_executions (
+            id, organization_id, outbox_event_id, status, attempt
+        )
+        values (:id, :organization_id, :event_id, :status, 1)
+        """,
+        id=uuid.uuid4(),
+        organization_id=uuid.UUID(organization_id),
+        event_id=event_id,
+        status=execution_status,
+    )
+
+
 async def test_owner_deletes_document_rows_and_stored_object(
     storage_app_factory: Any,
     test_database_url: str,
@@ -149,8 +207,26 @@ async def test_owner_deletes_document_rows_and_stored_object(
                 "DELETE",
                 f"{BASE}/documents/{document_id}",
             )
+            detail = await client.get(f"{BASE}/documents/{document_id}")
+            listing = await client.get(f"{BASE}/organizations/{organization_id}/documents")
 
-        assert response.status_code == 204
+        assert response.status_code == 202
+        assert detail.status_code == 404
+        assert listing.status_code == 200
+        assert listing.json()["total"] == 0
+        assert (
+            await scalar(
+                test_database_url,
+                "select status from documents where id = :id",
+                id=uuid.UUID(document_id),
+            )
+            == "deleting"
+        )
+        assert await app.state.storage.exists(storage_key) is True
+
+        queue = _deletion_queue(app)
+        assert await queue.run_once() is True
+
         assert (
             await scalar(
                 test_database_url,
@@ -194,10 +270,20 @@ async def test_owner_deletes_document_rows_and_stored_object(
         assert (
             await scalar(
                 test_database_url,
-                "select count(*) from jobs where payload_json->>'document_id' = :id",
+                "select count(*) from jobs where payload_json->>'document_id' = :id "
+                "and type = 'extract_invoice'",
                 id=document_id,
             )
             == 0
+        )
+        assert (
+            await scalar(
+                test_database_url,
+                "select count(*) from jobs where payload_json->>'document_id' = :id "
+                "and type = 'delete_document'",
+                id=document_id,
+            )
+            == 1
         )
         assert (
             await scalar(
@@ -264,6 +350,172 @@ async def test_viewer_cannot_delete_and_cross_tenant_is_hidden(
             await engine.dispose()
 
 
+async def test_deletion_is_blocked_while_extraction_is_running(
+    storage_app_factory: Any,
+    test_database_url: str,
+) -> None:
+    app = storage_app_factory()
+    try:
+        async with client_for(app) as client:
+            _, document_id = await _upload(client)
+            await execute(
+                test_database_url,
+                """
+                update jobs
+                set status = 'running', locked_at = now(), locked_by = 'delete-test'
+                where type = 'extract_invoice'
+                  and payload_json->>'document_id' = :document_id
+                """,
+                document_id=document_id,
+            )
+            response = await request_with_csrf(
+                client,
+                "DELETE",
+                f"{BASE}/documents/{document_id}",
+            )
+
+        assert response.status_code == 409
+        assert response.json()["error"]["code"] == "document_busy"
+        assert (
+            await scalar(
+                test_database_url,
+                "select status from documents where id = :id",
+                id=uuid.UUID(document_id),
+            )
+            == "queued"
+        )
+    finally:
+        engine = getattr(app.state, "engine", None)
+        if engine is not None:
+            await engine.dispose()
+
+
+async def test_deletion_cancels_queued_automation(
+    storage_app_factory: Any,
+    test_database_url: str,
+) -> None:
+    app = storage_app_factory()
+    try:
+        async with client_for(app) as client:
+            organization_id, document_id = await _upload(client)
+            await _insert_active_automation(
+                test_database_url,
+                organization_id=organization_id,
+                document_id=document_id,
+                event_status="pending",
+                execution_status="pending",
+            )
+            response = await request_with_csrf(
+                client,
+                "DELETE",
+                f"{BASE}/documents/{document_id}",
+            )
+
+        assert response.status_code == 202
+        assert (
+            await scalar(
+                test_database_url,
+                "select status from documents where id = :id",
+                id=uuid.UUID(document_id),
+            )
+            == "deleting"
+        )
+        assert (
+            await scalar(
+                test_database_url,
+                "select status from outbox_events where organization_id = :id",
+                id=uuid.UUID(organization_id),
+            )
+            == "failed"
+        )
+        assert (
+            await scalar(
+                test_database_url,
+                "select status from workflow_executions where organization_id = :id",
+                id=uuid.UUID(organization_id),
+            )
+            == "failed"
+        )
+    finally:
+        engine = getattr(app.state, "engine", None)
+        if engine is not None:
+            await engine.dispose()
+
+
+async def test_deletion_is_blocked_by_running_execution(
+    storage_app_factory: Any,
+    test_database_url: str,
+) -> None:
+    app = storage_app_factory()
+    try:
+        async with client_for(app) as client:
+            organization_id, document_id = await _upload(client)
+            await _insert_active_automation(
+                test_database_url,
+                organization_id=organization_id,
+                document_id=document_id,
+                event_status="dispatched",
+                execution_status="running",
+            )
+            response = await request_with_csrf(
+                client,
+                "DELETE",
+                f"{BASE}/documents/{document_id}",
+            )
+
+        assert response.status_code == 409
+        assert response.json()["error"]["code"] == "document_busy"
+        assert (
+            await scalar(
+                test_database_url,
+                "select status from documents where id = :id",
+                id=uuid.UUID(document_id),
+            )
+            == "queued"
+        )
+    finally:
+        engine = getattr(app.state, "engine", None)
+        if engine is not None:
+            await engine.dispose()
+
+
+async def test_deletion_is_blocked_by_in_flight_delivery(
+    storage_app_factory: Any,
+    test_database_url: str,
+) -> None:
+    app = storage_app_factory()
+    try:
+        async with client_for(app) as client:
+            organization_id, document_id = await _upload(client)
+            await _insert_active_automation(
+                test_database_url,
+                organization_id=organization_id,
+                document_id=document_id,
+                event_status="dispatching",
+                execution_status="pending",
+            )
+            response = await request_with_csrf(
+                client,
+                "DELETE",
+                f"{BASE}/documents/{document_id}",
+            )
+
+        assert response.status_code == 409
+        assert response.json()["error"]["code"] == "document_busy"
+        assert (
+            await scalar(
+                test_database_url,
+                "select status from documents where id = :id",
+                id=uuid.UUID(document_id),
+            )
+            == "queued"
+        )
+    finally:
+        engine = getattr(app.state, "engine", None)
+        if engine is not None:
+            await engine.dispose()
+
+
 async def test_storage_failure_keeps_the_document(
     storage_app_factory: Any,
     test_database_url: str,
@@ -272,19 +524,23 @@ async def test_storage_failure_keeps_the_document(
     try:
         async with client_for(app) as client:
             _, document_id = await _upload(client)
+            storage_key = await scalar(
+                test_database_url,
+                "select storage_key from documents where id = :id",
+                id=uuid.UUID(document_id),
+            )
 
             class FailingStorage:
                 async def delete(self, key: str) -> None:
                     raise StorageError("simulated storage failure")
 
-            app.state.storage = FailingStorage()
             response = await request_with_csrf(
                 client,
                 "DELETE",
                 f"{BASE}/documents/{document_id}",
             )
 
-        assert response.status_code == 503
+        assert response.status_code == 202
         assert (
             await scalar(
                 test_database_url,
@@ -293,6 +549,48 @@ async def test_storage_failure_keeps_the_document(
             )
             == 1
         )
+        assert (
+            await scalar(
+                test_database_url,
+                "select status from documents where id = :id",
+                id=uuid.UUID(document_id),
+            )
+            == "deleting"
+        )
+        assert await app.state.storage.exists(storage_key) is True
+
+        failing_queue = _deletion_queue(app, FailingStorage())
+        assert await failing_queue.run_once() is True
+        assert (
+            await scalar(
+                test_database_url,
+                "select count(*) from documents where id = :id",
+                id=uuid.UUID(document_id),
+            )
+            == 1
+        )
+        assert await app.state.storage.exists(storage_key) is True
+        assert (
+            await scalar(
+                test_database_url,
+                "select status from jobs where payload_json->>'document_id' = :id "
+                "and type = 'delete_document'",
+                id=document_id,
+            )
+            == JobStatus.PENDING.value
+        )
+
+        retry_queue = _deletion_queue(app)
+        assert await retry_queue.run_once(datetime.now(UTC) + timedelta(hours=1)) is True
+        assert (
+            await scalar(
+                test_database_url,
+                "select count(*) from documents where id = :id",
+                id=uuid.UUID(document_id),
+            )
+            == 0
+        )
+        assert await app.state.storage.exists(storage_key) is False
     finally:
         engine = getattr(app.state, "engine", None)
         if engine is not None:
@@ -329,6 +627,19 @@ async def test_retention_cleanup_deletes_old_documents(
             interval_seconds=0,
         )
         assert await cleanup.run_once() is True
+        assert (
+            await scalar(
+                test_database_url,
+                "select status from documents where id = :id",
+                id=uuid.UUID(document_id),
+            )
+            == "deleting"
+        )
+        assert await app.state.storage.exists(storage_key) is True
+
+        queue = _deletion_queue(app)
+        assert await queue.run_once() is True
+
         assert (
             await scalar(
                 test_database_url,

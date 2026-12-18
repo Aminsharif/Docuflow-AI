@@ -49,6 +49,7 @@ _ALLOWED_DATA = frozenset(
         "due_date",
         "execution_id",
         "integration_id",
+        "attempt",
         "error_code",
     }
 )
@@ -278,6 +279,7 @@ class OutboxDispatcher:
                 integration.id,
                 status="dispatched",
                 now=now,
+                new_attempt=True,
             )
             if execution.status in TERMINAL_WORKFLOW_STATUSES:
                 # A callback already completed this attempt before a worker retry.
@@ -289,6 +291,7 @@ class OutboxDispatcher:
                 extra_data={
                     "execution_id": str(execution.id),
                     "integration_id": str(integration.id),
+                    "attempt": execution.attempt,
                 },
             )
             body = json.dumps(
@@ -443,6 +446,7 @@ class OutboxDispatcher:
         status: str,
         now: datetime,
         summary: dict[str, Any] | None = None,
+        new_attempt: bool = False,
     ) -> WorkflowExecution:
         execution = await session.scalar(
             select(WorkflowExecution)
@@ -455,20 +459,21 @@ class OutboxDispatcher:
                 outbox_event_id=event.id,
                 integration_id=integration_id,
                 status=status,
-                attempt=event.attempts,
+                attempt=max(1, event.attempts),
                 started_at=now,
             )
             session.add(execution)
             await session.flush()
         else:
-            execution.integration_id = integration_id
-            execution.attempt = event.attempts
-            if execution.started_at is None:
-                execution.started_at = now
             if execution.status in TERMINAL_WORKFLOW_STATUSES:
                 # A callback outcome is authoritative; never downgrade it to
                 # an in-flight or retry status.
                 return execution
+            execution.integration_id = integration_id
+            if new_attempt:
+                execution.attempt += 1
+            if execution.started_at is None:
+                execution.started_at = now
         execution.status = status
         if summary is not None:
             execution.response_summary = summary

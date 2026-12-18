@@ -93,4 +93,5 @@ PDF page limits. All provider tests use mocked transports.
 - Provider confidence/evidence fields, live-provider evaluations and cost metering.
 - A verified live-provider run and prompt/model tuning.
 - OCR batching, image dimension limits, malware scanning.
-- Heartbeats/cost caps during long provider calls.
+- Provider-level heartbeats and cost caps during long calls; the job queue handles its own lease
+  renewal.

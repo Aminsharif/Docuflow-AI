@@ -29,6 +29,7 @@ from app.models import (
     User,
     ValidationResult,
 )
+from app.services.job_failures import handle_extraction_terminal_failure
 from app.services.processing import DocumentProcessingService, build_extract_invoice_handler
 from app.storage.local import LocalFilesystemStorage
 
@@ -492,6 +493,8 @@ async def test_queue_retries_transient_provider_failure(
         job_retry_base_seconds=1,
         job_retry_max_seconds=1,
         job_lease_seconds=60,
+        openai_api_key=None,
+        openai_model=None,
     )
     registry = JobRegistry(
         {
@@ -503,7 +506,13 @@ async def test_queue_retries_transient_provider_failure(
             )
         }
     )
-    queue = JobQueue(queue_factory, settings, registry, worker_id="processing-test")
+    queue = JobQueue(
+        queue_factory,
+        settings,
+        registry,
+        worker_id="processing-test",
+        on_terminal_failure=handle_extraction_terminal_failure,
+    )
     job = await queue.enqueue(EXTRACT_INVOICE_JOB, {"document_id": str(document_id)})
 
     assert await queue.run_once() is True
@@ -551,6 +560,8 @@ async def test_queue_fails_permanently_without_provider(
         job_retry_base_seconds=1,
         job_retry_max_seconds=1,
         job_lease_seconds=60,
+        openai_api_key=None,
+        openai_model=None,
     )
     registry = JobRegistry(
         {
@@ -561,7 +572,13 @@ async def test_queue_fails_permanently_without_provider(
             )
         }
     )
-    queue = JobQueue(queue_factory, settings, registry, worker_id="processing-test")
+    queue = JobQueue(
+        queue_factory,
+        settings,
+        registry,
+        worker_id="processing-test",
+        on_terminal_failure=handle_extraction_terminal_failure,
+    )
     job = await queue.enqueue(EXTRACT_INVOICE_JOB, {"document_id": str(document_id)})
 
     assert await queue.run_once() is True
@@ -573,3 +590,75 @@ async def test_queue_fails_permanently_without_provider(
         document = await session.get(Document, document_id)
         assert document is not None
         assert document.status == DocumentStatus.FAILED.value
+        assert (
+            await session.scalar(
+                select(func.count())
+                .select_from(OutboxEvent)
+                .where(
+                    OutboxEvent.aggregate_id == document_id,
+                    OutboxEvent.event_type == "document.processing_failed",
+                )
+            )
+            == 1
+        )
+
+
+async def test_exhausted_retry_emits_processing_failed_event(
+    queue_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+) -> None:
+    storage = LocalFilesystemStorage(tmp_path / "storage")
+    async with queue_factory() as session:
+        document = await _make_document(
+            session,
+            storage,
+            status=DocumentStatus.UPLOADED.value,
+        )
+        document_id = document.id
+
+    provider = FakeProvider(failures=10)
+    settings = Settings(
+        app_env="test",
+        job_max_attempts=2,
+        job_retry_base_seconds=1,
+        job_retry_max_seconds=1,
+        job_lease_seconds=60,
+        openai_api_key=None,
+        openai_model=None,
+    )
+    registry = JobRegistry(
+        {
+            EXTRACT_INVOICE_JOB: build_extract_invoice_handler(
+                settings,
+                storage=storage,
+                text_extractor=FakeTextExtractor(),
+                extraction_provider=provider,
+            )
+        }
+    )
+    queue = JobQueue(
+        queue_factory,
+        settings,
+        registry,
+        worker_id="processing-test",
+        on_terminal_failure=handle_extraction_terminal_failure,
+    )
+    job = await queue.enqueue(EXTRACT_INVOICE_JOB, {"document_id": str(document_id)})
+
+    assert await queue.run_once() is True
+    assert await queue.run_once(datetime.now(UTC) + timedelta(seconds=5)) is True
+
+    async with queue_factory() as session:
+        stored = await session.get(Job, job.id)
+        assert stored is not None
+        assert stored.status == JobStatus.FAILED.value
+        events = (
+            await session.scalars(
+                select(OutboxEvent).where(
+                    OutboxEvent.aggregate_id == document_id,
+                    OutboxEvent.event_type == "document.processing_failed",
+                )
+            )
+        ).all()
+        assert len(events) == 1
+        assert events[0].payload_json["error_code"] == "provider_timeout"

@@ -14,6 +14,7 @@ const STATUS_LABELS: Record<string, string> = {
   automation_pending: "Automation pending",
   automation_failed: "Automation failed",
   completed: "Completed",
+  deleting: "Deleting",
 };
 
 type StatusVariant = "default" | "secondary" | "outline" | "muted" | "success" | "warning" | "destructive";
@@ -32,6 +33,7 @@ const STATUS_VARIANTS: Record<string, StatusVariant> = {
   failed: "destructive",
   automation_failed: "destructive",
   automation_pending: "secondary",
+  deleting: "muted",
 };
 
 export function statusLabel(status: string): string {

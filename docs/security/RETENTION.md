@@ -12,10 +12,10 @@ regulatory compliance.
 
 | Data | Default retention | Deletion behaviour |
 |---|---|---|
-| Original uploaded document/object | Until an Owner/Admin deletes it; demo documents expire with the session | Object deleted before database rows; storage failure returns `503` and keeps the record |
+| Original uploaded document/object | Until an Owner/Admin deletes it; demo documents expire with the session | Tombstone commits first; a retryable cleanup job removes the object and finalizes rows |
 | Extracted invoice, line items, validation findings | Same as the parent document | Cascades with the document |
 | Field-change history, approvals | Same as the parent document | Cascades with the document |
-| Document jobs | Same as the parent document | Job rows whose payload references the document are deleted |
+| Document jobs | Same as the parent document | Extraction jobs are cancelled or deleted; the durable `delete_document` job is retained as cleanup history |
 | Outbox events and workflow executions | Same as the parent document when the event belongs to that document | Deleted with the document; workflow rows cascade from the outbox event |
 | Idempotency keys | Until expiry or document deletion | Keys referencing the deleted document are removed |
 | Audit logs | No automatic purge in Release 1 | Retained for accountability; a `document.deleted` entry is written without file contents |
@@ -30,11 +30,13 @@ regulatory compliance.
 `DOCUMENT_RETENTION_DAYS` defaults to `0`, meaning documents are kept until an authorized user
 deletes them. Setting it to a positive number enables the worker retention loop:
 
-- documents older than the cutoff are selected in bounded batches with
-  `FOR UPDATE SKIP LOCKED`;
-- each document follows the same deletion service as the API;
+- documents older than the cutoff are selected in bounded batches;
+- each eligible document follows the same two-phase deletion service as the API, in its own
+  transaction;
+- a document that is processing or has in-flight automation is skipped and retried on the next
+  interval;
 - the audit entry records `reason: retention`;
-- storage failures are logged and retried on the next interval;
+- object or database cleanup failures are retried by the cleanup job with backoff;
 - `RETENTION_CLEANUP_INTERVAL_SECONDS` controls the interval (default 3600).
 
 This is an age-based policy, not a legal-hold system. Do not enable it where records must be retained
@@ -49,20 +51,25 @@ DELETE /api/v1/documents/{document_id}
 - Requires an authenticated Owner or Admin (`documents.delete`).
 - Requires CSRF.
 - Cross-tenant callers receive `404`.
-- Deletes the stored object, document jobs, outbox/workflow rows, idempotency keys and the document
-  row (cascading invoices, validation, approvals and field changes).
+- Commits a `deleting` tombstone and a `delete_document` cleanup job, then lets the worker remove the
+  stored object, document jobs, outbox/workflow rows, idempotency keys and the document row
+  (cascading invoices, validation, approvals and field changes).
 - Writes an audit entry `document.deleted`.
-- Returns `204`.
+- Returns `202`.
 
 ### Ordering and failure handling
 
-1. Delete the object from private storage.
-2. Delete dependent operational rows and write the audit entry.
-3. Delete the document row in one transaction.
+1. In one transaction, lock the document, reject running extraction or in-flight automation,
+   cancel pending extraction jobs and queued outbox/workflow attempts, commit the `deleting`
+   tombstone and enqueue the durable cleanup job.
+2. The cleanup job deletes the object only after that commit succeeds.
+3. The cleanup job deletes dependent operational rows, writes the audit entry and removes the
+   document row in a second transaction.
 
-If object deletion fails, the request returns `503` and no database rows are removed. A database
-commit failure after object deletion can leave a database row whose object is already gone; this is
-logged as a residual limitation and the row is no longer downloadable.
+If object deletion fails, the tombstone remains and the cleanup job retries; no live document row
+is left pointing at a missing object. A database failure after object deletion also leaves the
+tombstone and job in place for retry. Documents in `deleting` are hidden from reads and cannot be
+processed or reviewed.
 
 ## Organization/account deletion
 

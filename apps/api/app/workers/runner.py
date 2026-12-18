@@ -9,13 +9,17 @@ from typing import Protocol
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.db.session import create_engine, create_session_factory
-from app.domain.jobs import EXTRACT_INVOICE_JOB
+from app.domain.jobs import DELETE_DOCUMENT_JOB, EXTRACT_INVOICE_JOB
 from app.jobs.queue import JobQueue
 from app.jobs.registry import JobRegistry
 from app.services.demo import DemoCleanup
+from app.services.job_failures import handle_extraction_terminal_failure
 from app.services.outbox import OutboxDispatcher
 from app.services.processing import build_extract_invoice_handler
-from app.services.retention import RetentionCleanup
+from app.services.retention import (
+    RetentionCleanup,
+    build_delete_document_handler,
+)
 from app.storage.factory import create_storage
 
 logger = logging.getLogger("app.workers")
@@ -64,12 +68,27 @@ async def run(
         if engine is None:
             raise RuntimeError("DATABASE_URL is required to run the worker.")
         session_factory = create_session_factory(engine)
-        registry = JobRegistry({EXTRACT_INVOICE_JOB: build_extract_invoice_handler(resolved)})
-        queue = JobQueue(session_factory, resolved, registry)
-        dispatcher = dispatcher or OutboxDispatcher(session_factory, resolved)
         storage = create_storage(resolved)
+        registry = JobRegistry(
+            {
+                EXTRACT_INVOICE_JOB: build_extract_invoice_handler(resolved),
+                DELETE_DOCUMENT_JOB: build_delete_document_handler(storage),
+            }
+        )
+        queue = JobQueue(
+            session_factory,
+            resolved,
+            registry,
+            on_terminal_failure=handle_extraction_terminal_failure,
+        )
+        dispatcher = dispatcher or OutboxDispatcher(session_factory, resolved)
         demo_cleanup = DemoCleanup(session_factory, resolved, storage)
-        retention_cleanup = RetentionCleanup(session_factory, resolved, storage)
+        retention_cleanup = RetentionCleanup(
+            session_factory,
+            resolved,
+            storage,
+            job_queue=queue,
+        )
 
     logger.info(
         "worker_started",

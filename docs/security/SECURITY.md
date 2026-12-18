@@ -55,7 +55,7 @@ or external-action decisions.
 | 12 | Log/data leakage | Structured JSON allowlist; no document text/provider raw output in logs; sanitized errors; callback summaries allowlisted; no stack traces to clients | Third-party AI/OCR provider retention/training terms are not yet documented (5.8). |
 | 13 | Supply-chain/dependency risk | Lockfiles (`uv.lock`, `package-lock.json`); pinned versions; mocked provider tests; `pip-audit` and `npm audit` clean at implementation time; high-confidence tracked-file secret scan in CI | No automated dependency-update bot, SBOM, container scan or git-history secret scan. |
 | 14 | Demo misuse / real side effects (master §14) | Isolated demo user + organization per session; prepared fictional fixtures; uploads, extra organization creation, live processing and integration configuration blocked in code; per-action quotas; approval automation is simulated without HTTP; expiry and worker cleanup | Demo cleanup is periodic rather than immediate; cleanup failures are logged but not alerted. No public deployment yet. |
-| 15 | Privacy and deletion rights | Document deletion endpoint removes object, dependent rows and writes an audit entry; retention policy documented; AI/OCR/storage/n8n subprocessors disclosed; fictional demo data only | No organization self-service deletion, legal-hold support, automatic audit pruning or production privacy contact. |
+| 15 | Privacy and deletion rights | Document deletion commits a `deleting` tombstone and durable cleanup job; the worker removes the object, dependent rows and writes an audit entry; retention policy documented; AI/OCR/storage/n8n subprocessors disclosed; fictional demo data only | No organization self-service deletion, legal-hold support, automatic audit pruning or production privacy contact. Deletion waits for in-flight extraction/automation to finish. |
 
 ## Authentication and authorization model
 
@@ -119,7 +119,7 @@ executions. Approval automation is simulated without HTTP. See `docs/architectur
 | GET | `/organizations/{id}/documents` | Auth | `documents.read` | Path org |
 | POST | `/organizations/{id}/documents` | Auth | `documents.upload` + upload rate limit | Path org |
 | GET | `/documents/{id}` | Auth | `documents.read` via document context | Document org |
-| DELETE | `/documents/{id}` | Auth | `documents.delete`; CSRF; object then DB deletion; audit | Document org |
+| DELETE | `/documents/{id}` | Auth | `documents.delete`; CSRF; tombstone plus retryable cleanup; audit | Document org |
 | GET | `/documents/{id}/content` | Auth | `documents.read`; inline preview option | Document org |
 | POST | `/documents/{id}/download-url` | Auth | `documents.read` before URL generation | Document org |
 | GET | `/documents/{id}/extractions` | Auth | `documents.read` | Document org |

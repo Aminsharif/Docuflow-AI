@@ -121,6 +121,21 @@ async def test_retry_endpoint_queues_failed_document(
     assert await scalar(test_database_url, "select count(*) from jobs") == 1
 
 
+async def test_retry_endpoint_reuses_active_extraction_job(
+    storage_client: tuple[AsyncClient, FastAPI],
+    test_database_url: str,
+) -> None:
+    client, _ = storage_client
+    _, document_id = await _upload(client)
+    await _set_status(test_database_url, document_id, "failed", clear_jobs=False)
+
+    response = await post(client, f"/api/v1/documents/{document_id}/retry")
+
+    assert response.status_code == 202
+    assert response.json()["status"] == "queued"
+    assert await scalar(test_database_url, "select count(*) from jobs") == 1
+
+
 async def test_retry_endpoint_rejects_non_failed_document(
     storage_client: tuple[AsyncClient, FastAPI],
 ) -> None:

@@ -185,6 +185,7 @@ async def test_dispatches_allowlisted_envelope(
         "vendor_name": "Demo Supplies Ltd",
         "currency": "USD",
         "total": "105.00",
+        "attempt": 1,
         "execution_id": body["data"]["execution_id"],
         "integration_id": body["data"]["integration_id"],
     }
@@ -321,6 +322,48 @@ async def test_retry_then_success(
     assert execution.attempt == 2
 
 
+async def test_manual_retry_does_not_reset_execution_attempt(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    _, event_id = await _seed(session_factory)
+    responses = [503, 200]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(responses.pop(0), json={})
+
+    dispatcher = OutboxDispatcher(
+        session_factory,
+        _settings(),
+        worker_id="dispatch-test",
+        transport=httpx.MockTransport(handler),
+    )
+
+    assert await dispatcher.run_once() is True
+    async with session_factory() as session:
+        event = await session.get(OutboxEvent, event_id)
+        execution = await session.scalar(
+            select(WorkflowExecution).where(WorkflowExecution.outbox_event_id == event_id)
+        )
+        assert event is not None
+        assert execution is not None
+        # Mirror the manual retry endpoint: grant a fresh delivery budget
+        # without erasing the delivery-attempt identity.
+        event.status = "pending"
+        event.attempts = 0
+        event.available_at = datetime.now(UTC)
+        event.locked_at = None
+        event.locked_by = None
+        event.last_error = None
+        execution.status = "retry_scheduled"
+        await session.commit()
+
+    assert await dispatcher.run_once(datetime.now(UTC) + timedelta(seconds=2)) is True
+
+    execution = await _execution(session_factory, event_id)
+    assert execution is not None
+    assert execution.attempt == 2
+
+
 async def test_callback_during_dispatch_keeps_terminal_outcome(
     session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
@@ -335,6 +378,7 @@ async def test_callback_during_dispatch_keeps_terminal_outcome(
                     "execution_id": envelope["data"]["execution_id"],
                     "event_id": envelope["event_id"],
                     "integration_id": envelope["data"]["integration_id"],
+                    "attempt": envelope["data"]["attempt"],
                     "status": "succeeded",
                     "summary": {"message": "callback during dispatch"},
                 },

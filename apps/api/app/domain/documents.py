@@ -15,6 +15,7 @@ class DocumentStatus(StrEnum):
     AUTOMATION_PENDING = "automation_pending"
     AUTOMATION_FAILED = "automation_failed"
     COMPLETED = "completed"
+    DELETING = "deleting"
 
 
 DOCUMENT_STATUSES = tuple(status.value for status in DocumentStatus)
@@ -54,6 +55,7 @@ ALLOWED_TRANSITIONS: dict[DocumentStatus, frozenset[DocumentStatus]] = {
     ),
     DocumentStatus.AUTOMATION_FAILED: frozenset({DocumentStatus.AUTOMATION_PENDING}),
     DocumentStatus.COMPLETED: frozenset(),
+    DocumentStatus.DELETING: frozenset(),
 }
 
 

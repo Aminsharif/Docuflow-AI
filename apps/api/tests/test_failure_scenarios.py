@@ -195,6 +195,7 @@ def _callback(
             "execution_id": str(ids["execution_id"]),
             "event_id": str(ids["event_id"]),
             "integration_id": str(ids["integration_id"]),
+            "attempt": 1,
             "status": status,
             "summary": {"message": "failure suite"},
         },

@@ -61,7 +61,12 @@ async def session_factory(
         await engine.dispose()
 
 
-async def _seed(factory: async_sessionmaker[AsyncSession]) -> dict[str, uuid.UUID]:
+async def _seed(
+    factory: async_sessionmaker[AsyncSession],
+    *,
+    execution_status: str = "running",
+    execution_attempt: int = 1,
+) -> dict[str, uuid.UUID]:
     async with factory() as session:
         user = User(
             email=f"callback-{uuid.uuid4().hex[:8]}@example.com",
@@ -120,8 +125,8 @@ async def _seed(factory: async_sessionmaker[AsyncSession]) -> dict[str, uuid.UUI
             organization_id=organization.id,
             outbox_event_id=event.id,
             integration_id=integration.id,
-            status="running",
-            attempt=1,
+            status=execution_status,
+            attempt=execution_attempt,
             started_at=datetime.now(UTC),
         )
         session.add(execution)
@@ -140,22 +145,29 @@ def _callback(
     *,
     status: str = "succeeded",
     summary: dict[str, object] | None = None,
+    attempt: int | None = 1,
+    sandbox: bool | None = None,
+    simulated_action: str | None = None,
     timestamp: int | None = None,
     secret: str = SECRET,
 ) -> tuple[bytes, dict[str, str]]:
-    body = json.dumps(
-        {
-            "execution_id": str(ids["execution_id"]),
-            "event_id": str(ids["event_id"]),
-            "integration_id": str(ids["integration_id"]),
-            "status": status,
-            "external_execution_id": "n8n-exec-1",
-            "summary": summary
-            if summary is not None
-            else {"message": "ok", "invoice_number": "DEMO-1", "secret": "drop-me"},
-        },
-        separators=(",", ":"),
-    ).encode("utf-8")
+    payload: dict[str, object] = {
+        "execution_id": str(ids["execution_id"]),
+        "event_id": str(ids["event_id"]),
+        "integration_id": str(ids["integration_id"]),
+        "status": status,
+        "external_execution_id": "n8n-exec-1",
+        "summary": summary
+        if summary is not None
+        else {"message": "ok", "invoice_number": "DEMO-1", "secret": "drop-me"},
+    }
+    if attempt is not None:
+        payload["attempt"] = attempt
+    if sandbox is not None:
+        payload["sandbox"] = sandbox
+    if simulated_action is not None:
+        payload["simulated_action"] = simulated_action
+    body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
     resolved_timestamp = timestamp or int(datetime.now(UTC).timestamp())
     signature = hmac.new(
         secret.encode("utf-8"),
@@ -210,6 +222,92 @@ async def test_callback_replay_is_idempotent(
         )
         assert first.status == "succeeded"
         assert second.status == "succeeded"
+
+
+async def test_callback_without_attempt_is_rejected(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    ids = await _seed(session_factory)
+    body, headers = _callback(ids, attempt=None)
+
+    async with session_factory() as session:
+        with pytest.raises(AppError) as caught:
+            await WorkflowCallbackService(session, _settings()).handle(
+                body,
+                timestamp=headers["X-DocuFlow-Callback-Timestamp"],
+                signature=headers["X-DocuFlow-Callback-Signature"],
+            )
+
+    assert caught.value.status_code == 422
+    assert caught.value.code == "invalid_callback"
+
+
+async def test_sandbox_callback_fields_are_accepted(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    ids = await _seed(session_factory)
+    body, headers = _callback(
+        ids,
+        summary={
+            "document_id": str(ids["document_id"]),
+            "error_code": "provider_not_configured",
+        },
+        sandbox=True,
+        simulated_action="sandbox_processing_failure_notification",
+    )
+
+    async with session_factory() as session:
+        execution = await WorkflowCallbackService(session, _settings()).handle(
+            body,
+            timestamp=headers["X-DocuFlow-Callback-Timestamp"],
+            signature=headers["X-DocuFlow-Callback-Signature"],
+        )
+
+    assert execution.status == "succeeded"
+    assert execution.response_summary == {
+        "document_id": str(ids["document_id"]),
+        "error_code": "provider_not_configured",
+    }
+
+
+async def test_stale_callback_attempt_is_rejected(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    ids = await _seed(session_factory, execution_attempt=2)
+    body, headers = _callback(ids, attempt=1)
+
+    async with session_factory() as session:
+        with pytest.raises(AppError) as caught:
+            await WorkflowCallbackService(session, _settings()).handle(
+                body,
+                timestamp=headers["X-DocuFlow-Callback-Timestamp"],
+                signature=headers["X-DocuFlow-Callback-Signature"],
+            )
+
+    assert caught.value.status_code == 409
+    assert caught.value.code == "stale_callback_attempt"
+
+
+async def test_callback_is_rejected_while_retry_is_scheduled(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    ids = await _seed(
+        session_factory,
+        execution_status="retry_scheduled",
+        execution_attempt=1,
+    )
+    body, headers = _callback(ids, attempt=1)
+
+    async with session_factory() as session:
+        with pytest.raises(AppError) as caught:
+            await WorkflowCallbackService(session, _settings()).handle(
+                body,
+                timestamp=headers["X-DocuFlow-Callback-Timestamp"],
+                signature=headers["X-DocuFlow-Callback-Signature"],
+            )
+
+    assert caught.value.status_code == 409
+    assert caught.value.code == "execution_conflict"
 
 
 async def test_conflicting_terminal_callback_is_rejected(

@@ -39,6 +39,7 @@ function envelope(overrides = {}) {
       error_code: "provider_not_configured",
       execution_id: "55555555-5555-5555-5555-555555555555",
       integration_id: "66666666-6666-6666-6666-666666666666",
+      attempt: 2,
     },
     trace_id: "22222222-2222-2222-2222-222222222222",
     ...overrides,
@@ -111,6 +112,9 @@ test("accepts a valid processing_failed event and builds a signed callback", asy
   assert.equal(result.json.process, true);
   const callback = JSON.parse(result.json.callback_body);
   assert.equal(callback.status, "succeeded");
+  assert.equal(callback.execution_id, envelope().data.execution_id);
+  assert.equal(callback.integration_id, envelope().data.integration_id);
+  assert.equal(callback.attempt, 2);
   assert.equal(callback.sandbox, true);
   assert.equal(callback.simulated_action, "sandbox_processing_failure_notification");
   assert.equal(callback.summary.error_code, "provider_not_configured");

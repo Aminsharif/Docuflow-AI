@@ -112,7 +112,7 @@ describe("createApiClient", () => {
       if (url.endsWith("/auth/csrf")) {
         return jsonResponse({ csrf_token: "csrf-token-123" });
       }
-      return new Response(null, { status: 204 });
+      return new Response(null, { status: 202 });
     });
     const api = createApiClient({ fetchImpl });
 

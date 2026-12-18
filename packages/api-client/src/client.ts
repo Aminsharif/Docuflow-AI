@@ -531,10 +531,11 @@ export function createApiClient(config: ApiClientConfig = {}): ApiClient {
       },
       get: (documentId) =>
         request<Document>(`/documents/${encodeURIComponent(documentId)}`),
-      delete: (documentId) =>
-        request<void>(`/documents/${encodeURIComponent(documentId)}`, {
+      delete: async (documentId) => {
+        await request<unknown>(`/documents/${encodeURIComponent(documentId)}`, {
           method: "DELETE",
-        }),
+        });
+      },
       process: (documentId) =>
         request<Document>(
           `/documents/${encodeURIComponent(documentId)}/process`,

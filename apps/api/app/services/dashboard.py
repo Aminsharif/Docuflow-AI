@@ -28,11 +28,14 @@ class DashboardService:
                 .where(
                     Document.organization_id == organization_id,
                     Document.created_at >= since,
+                    Document.status != DocumentStatus.DELETING.value,
                 )
                 .group_by(Document.status)
             )
         ).all()
-        counts = {status.value: 0 for status in DocumentStatus}
+        counts = {
+            status.value: 0 for status in DocumentStatus if status is not DocumentStatus.DELETING
+        }
         for status, count in status_rows:
             counts[str(status)] = int(count)
 

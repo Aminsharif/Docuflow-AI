@@ -109,11 +109,14 @@ No active integration is required, and no HTTP request is made for a demo organi
 
 1. claims expired demo sessions with `FOR UPDATE SKIP LOCKED`;
 2. verifies the organization is actually flagged as demo;
-3. deletes stored PDF objects;
-4. deletes the demo organization and user, cascading documents, sessions and workflow rows.
+3. records the documents' storage keys and deletes the demo organization and user, cascading
+   documents, sessions and workflow rows;
+4. commits the database transaction, then deletes the stored PDF objects.
 
 The worker runs `DemoCleanup` at `DEMO_CLEANUP_INTERVAL_SECONDS` (default 300). Cleanup failures are
-logged and retried on the next interval.
+logged and retried on the next interval. A storage failure after the database commit leaves an
+unreferenced demo object and is logged for operator cleanup; the live database never points at a
+deleted object.
 
 ## Web entry point
 

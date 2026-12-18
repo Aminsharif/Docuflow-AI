@@ -30,7 +30,10 @@ The DocuFlow outbox emits:
   "data": {
     "document_id": "<document id>",
     "document_version": 2,
-    "error_code": "provider_not_configured"
+    "error_code": "provider_not_configured",
+    "execution_id": "<workflow execution id>",
+    "integration_id": "<integration id>",
+    "attempt": 1
   }
 }
 ```
@@ -39,7 +42,10 @@ The workflow sends back:
 
 ```json
 {
+  "execution_id": "…",
   "event_id": "…",
+  "integration_id": "…",
+  "attempt": 1,
   "status": "succeeded",
   "sandbox": true,
   "simulated_action": "sandbox_processing_failure_notification",
@@ -49,6 +55,9 @@ The workflow sends back:
   }
 }
 ```
+
+The dispatcher injects `execution_id`, `integration_id` and `attempt` into the signed envelope
+data. The workflow echoes them in the callback, and the API rejects stale attempts.
 
 ## Security
 

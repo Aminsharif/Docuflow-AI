@@ -59,13 +59,17 @@ Outbox only decisions create events. The dispatcher (`OutboxDispatcher`, task 4.
     "currency": "USD",
     "total": "105.00",
     "invoice_date": "2026-12-01",
-    "due_date": "2026-12-31"
+    "due_date": "2026-12-31",
+    "execution_id": "…",
+    "integration_id": "…",
+    "attempt": 2
   },
   "trace_id": "…"
 }
 ```
 
-`data` is an explicit allowlist; unexpected payload keys are dropped. Decimals are strings, dates
+`data` is an explicit allowlist; unexpected payload keys are dropped. The dispatcher injects
+`execution_id`, `integration_id` and the monotonic delivery `attempt`. Decimals are strings, dates
 are ISO-8601, and the original file is never sent.
 
 ## Signing
@@ -124,7 +128,8 @@ Events are not dispatched without an `active` n8n integration.
 
 The dispatcher also creates/updates one `workflow_executions` row per event (`dispatched` before
 send, `running` after 2xx, `retry_scheduled` on transient failure). The authenticated n8n callback
-records `running` or a terminal outcome without changing document approval. See
+records `running` or a terminal outcome without changing document approval, and must echo the
+current delivery attempt. See
 [`WORKFLOWS.md`](WORKFLOWS.md).
 
 ## Concurrency

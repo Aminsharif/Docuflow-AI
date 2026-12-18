@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.db.session import get_db_session
+from app.domain.documents import DocumentStatus
 from app.domain.roles import Permission, has_permission
 from app.models import Document, Organization, OrganizationMember, User
 from app.repositories.documents import DocumentRepository
@@ -208,7 +209,7 @@ async def get_document_context(
     session: DbSession,
 ) -> DocumentContext:
     document = await DocumentRepository(session).get_by_id(document_id)
-    if document is None:
+    if document is None or document.status == DocumentStatus.DELETING.value:
         raise _document_not_found()
 
     try:

@@ -672,7 +672,8 @@
           "failed",
           "automation_pending",
           "automation_failed",
-          "completed"
+          "completed",
+          "deleting"
         ],
         "title": "DocumentStatus",
         "type": "string"
@@ -2971,7 +2972,7 @@
           }
         ],
         "responses": {
-          "204": {
+          "202": {
             "description": "Successful Response"
           },
           "422": {
@@ -2985,7 +2986,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Delete a document, its dependent rows and stored object",
+        "summary": "Request deletion of a document and its stored object",
         "tags": [
           "documents"
         ]

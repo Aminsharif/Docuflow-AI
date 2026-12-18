@@ -236,7 +236,7 @@ export interface paths {
         get: operations["get_document_api_v1_documents__document_id__get"];
         put?: never;
         post?: never;
-        /** Delete a document, its dependent rows and stored object */
+        /** Request deletion of a document and its stored object */
         delete: operations["delete_document_api_v1_documents__document_id__delete"];
         options?: never;
         head?: never;
@@ -1149,7 +1149,7 @@ export interface components {
          * DocumentStatus
          * @enum {string}
          */
-        DocumentStatus: "uploaded" | "queued" | "processing" | "review_required" | "pending_approval" | "approved" | "rejected" | "failed" | "automation_pending" | "automation_failed" | "completed";
+        DocumentStatus: "uploaded" | "queued" | "processing" | "review_required" | "pending_approval" | "approved" | "rejected" | "failed" | "automation_pending" | "automation_failed" | "completed" | "deleting";
         /** DocumentTransitionRequest */
         DocumentTransitionRequest: {
             /** Version */
@@ -2198,7 +2198,7 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            204: {
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };

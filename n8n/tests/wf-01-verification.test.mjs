@@ -35,6 +35,9 @@ function envelope(overrides = {}) {
       currency: "USD",
       total: "105.00",
       decision: "approved",
+      execution_id: "44444444-4444-4444-4444-444444444444",
+      integration_id: "55555555-5555-5555-5555-555555555555",
+      attempt: 3,
     },
     trace_id: "11111111-1111-1111-1111-111111111111",
     ...overrides,
@@ -109,6 +112,9 @@ test("accepts a valid signed event and builds a signed sandbox callback", async 
   const callback = JSON.parse(result.json.callback_body);
   assert.equal(callback.status, "succeeded");
   assert.equal(callback.event_id, envelope().event_id);
+  assert.equal(callback.execution_id, envelope().data.execution_id);
+  assert.equal(callback.integration_id, envelope().data.integration_id);
+  assert.equal(callback.attempt, 3);
   assert.equal(callback.summary.total, "105.00");
   const expected = crypto
     .createHmac("sha256", SECRET)

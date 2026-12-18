@@ -547,6 +547,7 @@ async def test_callback_cannot_update_another_tenants_execution(
             "execution_id": tenants.execution_b,
             "event_id": tenants.event_b,
             "integration_id": tenants.integration_a,
+            "attempt": 3,
             "status": "succeeded",
             "external_execution_id": "cross-tenant-attempt",
             "summary": {"message": "must not apply"},

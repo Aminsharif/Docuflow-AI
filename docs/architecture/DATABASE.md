@@ -110,7 +110,7 @@ Added by migration `cdaa30965662` (Phase 2.2).
 | `size_bytes` | bigint | CHECK > 0 |
 | `checksum` | varchar(64) | SHA-256 hex |
 | `page_count` | integer | CHECK > 0; images count as 1 |
-| `status` | varchar(32) | Lifecycle value; default `uploaded` |
+| `status` | varchar(32) | Lifecycle value; default `uploaded`; `deleting` is a tombstone hidden from reads |
 | `version` | integer | Optimistic concurrency, default 1 |
 | `created_at`, `updated_at` | timestamptz | UTC |
 
@@ -134,9 +134,11 @@ Added by migration `33f49f81c4d7` (Phase 2.4).
 | `available_at` | timestamptz | Earliest claim time |
 | `locked_at`, `locked_by` | timestamptz / varchar(100) | Worker lease |
 | `last_error` | varchar(1000) | Sanitized failure summary |
+| `dedupe_key` | varchar(255) | Optional single-flight key |
 | `created_at`, `updated_at` | timestamptz | UTC |
 
-Index: `(status, available_at)` for SKIP LOCKED claiming.
+Indexes: `(status, available_at)` for SKIP LOCKED claiming, plus the partial unique index
+`uq_jobs_active_dedupe_key(dedupe_key)` for `pending`/`running` jobs.
 
 ### `extraction_runs`
 
@@ -339,7 +341,7 @@ callback state.
 | `integration_id` | UUID | FK → integrations, SET NULL |
 | `external_execution_id` | varchar(255) | n8n execution reference |
 | `status` | varchar(30) | pending/dispatched/running/succeeded/failed/timed_out/retry_scheduled (CHECK) |
-| `attempt` | integer | CHECK ≥ 1; mirrors outbox attempt |
+| `attempt` | integer | CHECK ≥ 1; monotonic outbound delivery identity, never reset by manual retry |
 | `response_summary` | JSONB | Allowlisted, sanitized callback/dispatch summary |
 | `started_at`, `finished_at` | timestamptz | Delivery/callback timing |
 | `created_at`, `updated_at` | timestamptz | UTC |

@@ -60,9 +60,10 @@ content.
 - writes `audit_logs.action = workflow.retry_requested` with actor and previous status;
 - returns `202` with the updated execution.
 
-The dispatcher then picks the event up normally (new attempt, same event ID). Retrying an
-already-queued/running/succeeded execution returns `409 invalid_state`. Document approval state is
-never changed by a retry.
+The dispatcher then picks the event up normally (new delivery attempt, same event ID). The
+execution's `attempt` counter is monotonic and is not reset by the retry, so callbacks from the
+previous delivery are rejected. Retrying an already-queued/running/succeeded execution returns
+`409 invalid_state`. Document approval state is never changed by a retry.
 
 ## Errors
 

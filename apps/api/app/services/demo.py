@@ -453,6 +453,7 @@ class DemoService:
         ).all()
 
         cleaned = 0
+        storage_keys: list[str] = []
         for row in rows:
             organization = await self._db.get(Organization, row.organization_id)
             user = await self._db.get(User, row.user_id)
@@ -460,15 +461,12 @@ class DemoService:
                 row.status = DEMO_STATUS_EXPIRED
                 continue
 
-            storage_keys = (
+            document_keys = (
                 await self._db.scalars(
                     select(Document.storage_key).where(Document.organization_id == organization.id)
                 )
             ).all()
-            if self._storage is not None:
-                for key in storage_keys:
-                    with suppress(Exception):
-                        await self._storage.delete(key)
+            storage_keys.extend(document_keys)
 
             await self._db.execute(delete(Organization).where(Organization.id == organization.id))
             if (
@@ -480,6 +478,15 @@ class DemoService:
             cleaned += 1
 
         await self._db.commit()
+        if self._storage is not None:
+            for key in storage_keys:
+                try:
+                    await self._storage.delete(key)
+                except Exception:
+                    logger.warning(
+                        "demo_object_delete_failed",
+                        extra={"storage_key": key},
+                    )
         if cleaned:
             logger.info("demo_sessions_cleaned", extra={"demo_session_count": cleaned})
         return cleaned

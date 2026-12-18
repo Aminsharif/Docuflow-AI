@@ -94,13 +94,24 @@ hidden with `404`.
 |---|---|---|
 | DELETE | `/api/v1/documents/{document_id}` | `documents.delete` |
 
-Only Owner and Admin roles hold `documents.delete`. The request requires CSRF. It deletes the stored
-object, document jobs, outbox/workflow rows, idempotency keys and the document row (cascading
-invoices, validation, approvals and field changes), then writes a `document.deleted` audit entry.
+Only Owner and Admin roles hold `documents.delete`. The request requires CSRF. Deletion removes the
+stored object, document jobs, outbox/workflow rows, idempotency keys and the document row
+(cascading invoices, validation, approvals and field changes), then writes a `document.deleted`
+audit entry.
 
-Returns `204`. If object storage fails, returns `503` and leaves the database record intact.
-Cross-tenant and non-member callers receive `404`; Reviewers, Approvers and Viewers receive `403`.
-See [`../security/RETENTION.md`](../security/RETENTION.md).
+The request is two-phase:
+
+1. It locks the document, rejects deletion while extraction is running or an automation delivery or
+   workflow execution is in flight (`409 document_busy`), cancels pending extraction jobs and
+   queued outbox/workflow attempts, and commits a `deleting` tombstone plus a durable
+   `delete_document` cleanup job.
+2. The cleanup job removes the stored object only after the tombstone commits, then removes the
+   database rows and writes the audit entry. Storage or database failures are retried with backoff.
+
+The endpoint returns `202` once the tombstone and cleanup job commit. Documents in `deleting` are
+hidden from list and detail reads and cannot be processed or reviewed. Cross-tenant and non-member
+callers receive `404`; Reviewers, Approvers and Viewers receive `403`. See
+[`../security/RETENTION.md`](../security/RETENTION.md).
 
 ## Processing endpoints
 
@@ -113,8 +124,9 @@ endpoints exist for explicit (re)queueing and retries.
 | POST | `/api/v1/documents/{document_id}/retry` | `documents.process` | `failed` |
 
 Both return `202 Accepted` with the document in `queued`, and enqueue an `extract_invoice` job in
-the same transaction. The status change and job insert are atomic; a failure leaves the document
-unchanged.
+the same transaction. The document row is locked and an existing active extraction job is reused
+instead of inserting a duplicate. The status change and job insert are atomic; a failure leaves the
+document unchanged.
 
 Owner, Admin, Reviewer and Approver roles hold `documents.process`; Viewers receive `403`.
 Non-members receive `404`. A request from any other document state returns
@@ -210,6 +222,7 @@ effective limit multiplies; Phase 5 replaces this with a shared limiter.
 | `page_limit_exceeded` | 422 | PDF exceeds `MAX_PAGES` |
 | `forbidden` | 403 | Role lacks `documents.upload` or `documents.process` |
 | `invalid_transition` | 409 | The document is not in a state that can be queued or retried |
+| `document_busy` | 409 | Deletion was requested while extraction or automation is in flight |
 | `queue_unavailable` | 503 | The processing queue is not configured |
 | `not_found` | 404 | No active membership in the organization |
 | `rate_limited` | 429 | Upload quota exceeded |

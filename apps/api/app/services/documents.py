@@ -16,7 +16,7 @@ from app.domain.documents import (
     InvalidDocumentTransition,
     ensure_transition,
 )
-from app.domain.jobs import EXTRACT_INVOICE_JOB
+from app.domain.jobs import EXTRACT_INVOICE_JOB, extraction_dedupe_key
 from app.jobs.queue import JobQueue
 from app.models import AuditLog, Document, IdempotencyKey, Invoice, Organization, User
 from app.repositories.documents import DocumentRepository
@@ -121,6 +121,7 @@ class DocumentService:
                 .where(
                     Document.organization_id == organization.id,
                     Document.checksum == validated.checksum,
+                    Document.status != DocumentStatus.DELETING.value,
                 )
                 .order_by(Document.created_at.asc(), Document.id.asc())
                 .limit(1)
@@ -173,6 +174,7 @@ class DocumentService:
                 self._db,
                 EXTRACT_INVOICE_JOB,
                 {"document_id": str(document.id)},
+                dedupe_key=extraction_dedupe_key(document.id),
             )
 
         self._db.add(

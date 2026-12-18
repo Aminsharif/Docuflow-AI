@@ -14,8 +14,11 @@ class WorkflowCallback(BaseModel):
     execution_id: UUID
     event_id: UUID
     integration_id: UUID
+    attempt: int = Field(ge=1)
     status: Literal["running", "succeeded", "failed", "timed_out"]
     external_execution_id: str | None = Field(default=None, max_length=255)
+    sandbox: bool | None = None
+    simulated_action: str | None = Field(default=None, max_length=100)
     summary: dict[str, Any] | None = None
 
 

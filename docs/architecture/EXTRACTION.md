@@ -130,5 +130,5 @@ permissions and wrong-state `409`s.
 
 - Retention jobs for raw-output references (never populated today).
 - Live AI evaluation results and confidence calibration.
-- Heartbeats during long provider calls; the queue reclaims expired leases after
-  `JOB_LEASE_SECONDS` and handlers must stay idempotent.
+- Provider-level call heartbeats and cost caps. The job queue renews its own lease while a handler
+  runs; handlers must still stay idempotent across retries.

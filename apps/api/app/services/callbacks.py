@@ -29,6 +29,8 @@ _ALLOWED_SUMMARY_KEYS = frozenset(
         "currency",
         "total",
         "decision",
+        "document_id",
+        "error_code",
     }
 )
 _MAX_SUMMARY_STRING = 500
@@ -108,18 +110,28 @@ class WorkflowCallbackService:
                 status_code=404,
             )
 
+        if execution.attempt != callback.attempt:
+            raise AppError(
+                "stale_callback_attempt",
+                "The callback belongs to a stale workflow attempt.",
+                status_code=409,
+                details={
+                    "callback_attempt": callback.attempt,
+                    "current_attempt": execution.attempt,
+                },
+            )
+        if execution.status in {"pending", "retry_scheduled"}:
+            raise AppError(
+                "execution_conflict",
+                "The workflow execution is waiting for a new dispatch attempt.",
+                status_code=409,
+            )
         if execution.status in TERMINAL_WORKFLOW_STATUSES:
             if execution.status == callback.status:
                 return execution
             raise AppError(
                 "execution_conflict",
                 "The workflow execution already has a terminal outcome.",
-                status_code=409,
-            )
-        if execution.status == "retry_scheduled" and callback.status == "running":
-            raise AppError(
-                "execution_conflict",
-                "The workflow attempt has already been rescheduled.",
                 status_code=409,
             )
 
