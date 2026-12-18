@@ -243,6 +243,7 @@ function WorkspaceError({
 
 function AppShellLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const { current } = useOrganizations();
 
   return (
     <div className="min-h-screen bg-background">
@@ -280,7 +281,9 @@ function AppShellLayout({ children }: { children: ReactNode }) {
       <div className="lg:pl-64">
         <WorkspaceHeader />
         <main id="main-content" className="px-4 py-8 sm:px-6 lg:px-8">
-          {children}
+          {/* Tenant-scoped page state (upload queues, forms, filters,
+              pagination) must not survive an organization switch. */}
+          <div key={current?.id ?? "no-organization"}>{children}</div>
         </main>
       </div>
     </div>
