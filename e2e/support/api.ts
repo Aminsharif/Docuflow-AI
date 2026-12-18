@@ -86,10 +86,14 @@ export async function registerViaApi(
 export async function createOrgViaApi(
   page: Page,
   name: string,
+  defaultCurrency?: string,
 ): Promise<Organization> {
   const response = await unsafeRequest(page, "/organizations", {
     method: "POST",
-    data: { name },
+    data: {
+      name,
+      ...(defaultCurrency ? { default_currency: defaultCurrency } : {}),
+    },
   });
   return (await response.json()) as Organization;
 }
@@ -115,10 +119,12 @@ export async function uploadInvoice(
   organizationId: string,
   filePath: string,
   filename: string,
+  options?: { allowDuplicate?: boolean },
 ): Promise<DocumentRecord> {
+  const query = options?.allowDuplicate ? "?allow_duplicate=true" : "";
   const response = await unsafeRequest(
     page,
-    `/organizations/${organizationId}/documents`,
+    `/organizations/${organizationId}/documents${query}`,
     {
       method: "POST",
       multipart: {
@@ -231,11 +237,19 @@ export async function testIntegration(
   organizationId: string,
   integrationId: string,
 ): Promise<void> {
-  await unsafeRequest(
+  const response = await unsafeRequest(
     page,
     `/organizations/${organizationId}/integrations/${integrationId}/test`,
     { method: "POST" },
   );
+  const integration = (await response.json()) as {
+    status: string;
+    last_test_error: string | null;
+  };
+  expect(
+    integration.status,
+    integration.last_test_error ?? "Integration connection test failed.",
+  ).toBe("active");
 }
 
 export async function listExecutions(

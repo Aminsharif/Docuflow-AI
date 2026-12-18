@@ -92,7 +92,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/webhook-fail-once":
             signed = self.headers.get("X-DocuFlow-Signature") is not None
-            if signed:
+            # Connection probes are signed too, but they are not business
+            # deliveries and must not consume the one-shot failure.
+            if signed and _event_type(raw) != "integration.test":
                 with STATE.lock:
                     should_fail = not STATE.failed_webhooks
                     STATE.failed_webhooks = True
@@ -137,6 +139,17 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, format: str, *args: object) -> None:
         return
+
+
+def _event_type(raw: bytes) -> str | None:
+    try:
+        body = json.loads(raw)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return None
+    if not isinstance(body, dict):
+        return None
+    value = body.get("event_type")
+    return value if isinstance(value, str) else None
 
 
 def main() -> None:
